@@ -1,0 +1,64 @@
+{
+  "id": "exp-pfdenoise-004",
+  "created": "2026-11-02T12:00:00Z",
+  "status": "registered",
+  "claim": "在跑实验之前固定的矩阵上，逐格检验与 exp-003 相同的三条方向性假设。每一格单独判定。格子的计数不是合并后的新假设，也不能外推到矩阵以外的形状、点数或噪声。",
+  "mechanism": "pf_ac_conserved 用拉格朗日乘子抵消 Allen–Cahn 的毛细收缩。laplacian 是会收缩的经典对照。none 是恒等基线。gaussian 是零均值独立噪声；aniso 是零均值但空间相关的噪声。矩阵只改变噪声和种子，形状与点数与 exp-003 相同。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "|radius_drift(pf_ac_conserved)| < |radius_drift(laplacian)|",
+      "metric": "radius_drift",
+      "compare": "pf_ac_conserved vs laplacian",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(pf_ac_conserved)| >= |radius_drift(laplacian)|，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"],
+      "note": "radius_drift 是平均半径的百分比，不是体积。不把长度单位的 res_floor 套到这个百分比上。"
+    },
+    {
+      "id": "H2",
+      "statement": "chamfer(laplacian) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "laplacian vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(laplacian) >= chamfer(none)，H2 被推翻",
+      "support_required": ["identity_baseline", "noise_model"],
+      "note": "两侧都不是体素方法，res_floor 不适用。"
+    },
+    {
+      "id": "H3",
+      "statement": "chamfer(pf_ac_conserved) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "pf_ac_conserved vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(pf_ac_conserved) >= chamfer(none)，H3 被推翻",
+      "support_required": ["res_floor", "identity_baseline", "noise_model"],
+      "note": "res_floor 是体素半格长度，只和 Chamfer 等长度指标比较。"
+    }
+  ],
+  "confounds": [
+    "体素分辨率 res_floor = h/2（只约束长度类指标）",
+    "噪声模型",
+    "点云密度",
+    "radius_drift 不是体积",
+    "种子"
+  ],
+  "backend": "pfdenoise",
+  "matrix": {
+    "shape": "sphere",
+    "n": 800,
+    "dense_mult": 4,
+    "noises": ["gaussian", "aniso"],
+    "seeds": [7, 11, 19],
+    "solvers": ["none", "laplacian", "pf_ac_conserved"]
+  },
+  "reproduce": {
+    "cmd": "python -m pfdenoise matrix --prereg examples/prereg_exp-pfdenoise-004_matrix.json --out experiments/exp-pfdenoise-004 --fieldmate ../fieldmate",
+    "shape": "sphere",
+    "n": 800,
+    "noises": ["gaussian", "aniso"],
+    "seeds": [7, 11, 19],
+    "solvers": ["none", "laplacian", "pf_ac_conserved"]
+  }
+}

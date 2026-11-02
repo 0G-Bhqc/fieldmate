@@ -1,0 +1,55 @@
+{
+  "id": "exp-pfdenoise-003",
+  "created": "2026-11-02T10:00:00Z",
+  "status": "registered",
+  "claim": "固定种子的球面高斯噪声上：守恒相场比拉普拉斯更少改变平均半径；拉普拉斯比不做处理的 Chamfer 更小；守恒相场比不做处理的 Chamfer 更小。第三条受分辨率下限约束。",
+  "mechanism": "pf_ac_conserved 用拉格朗日乘子抵消 Allen–Cahn 的毛细收缩。laplacian 是会收缩的经典对照。none 是恒等基线。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "|radius_drift(pf_ac_conserved)| < |radius_drift(laplacian)|",
+      "metric": "radius_drift",
+      "compare": "pf_ac_conserved vs laplacian",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(pf_ac_conserved)| >= |radius_drift(laplacian)|，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"],
+      "note": "radius_drift 是平均半径的百分比，不是体积。不把长度单位的 res_floor 套到这个百分比上。"
+    },
+    {
+      "id": "H2",
+      "statement": "chamfer(laplacian) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "laplacian vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(laplacian) >= chamfer(none)，H2 被推翻",
+      "support_required": ["identity_baseline", "noise_model"],
+      "note": "两侧都不是体素方法，res_floor 不适用。"
+    },
+    {
+      "id": "H3",
+      "statement": "chamfer(pf_ac_conserved) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "pf_ac_conserved vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(pf_ac_conserved) >= chamfer(none)，H3 被推翻",
+      "support_required": ["res_floor", "identity_baseline", "noise_model"],
+      "note": "res_floor 是体素半格长度，只和 Chamfer 等长度指标比较。"
+    }
+  ],
+  "confounds": [
+    "体素分辨率 res_floor = h/2（只约束长度类指标）",
+    "噪声模型",
+    "点云密度",
+    "radius_drift 不是体积"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise run --shape sphere -n 800 --noise gaussian --seed 7 --solvers none laplacian pf_ac_conserved --prereg examples/prereg_exp-pfdenoise-003_loop.json --experiment-id exp-pfdenoise-003 --json results.json",
+    "shape": "sphere",
+    "n": 800,
+    "noise": "gaussian",
+    "seed": 7,
+    "solvers": ["none", "laplacian", "pf_ac_conserved"]
+  }
+}

@@ -351,11 +351,15 @@ def _cmd_verify(args) -> int:
     """结果核验：把实测结果对回预注册。"""
     import json as _json
 
-    from .exp.verify import verify_file, verify_markdown
+    from .exp.verify import ResultSchemaError, verify_file, verify_markdown
     if not args.prereg or not args.results:
         print("[validate] 需要 --prereg 与 --results", file=sys.stderr)
         return EXIT_ARGS
-    v = verify_file(args.prereg, args.results)
+    try:
+        v = verify_file(args.prereg, args.results)
+    except ResultSchemaError as exc:
+        print(f"[validate] {exc}", file=sys.stderr)
+        return EXIT_VALIDATION
     d = _json.loads(Path(args.prereg).read_text(encoding="utf-8"))
     if args.format == "json":
         print(_json.dumps(v.to_dict(), ensure_ascii=False, indent=2))

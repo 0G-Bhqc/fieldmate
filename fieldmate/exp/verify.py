@@ -27,7 +27,15 @@ from typing import Any
 
 from .prereg import Prereg
 
-__all__ = ["Verdict", "HypothesisVerdict", "verify", "verify_file", "verify_markdown"]
+__all__ = ["Verdict", "HypothesisVerdict", "ResultSchemaError",
+           "ACCEPTED_RESULT_SCHEMAS", "verify", "verify_file", "verify_markdown"]
+
+# 缺省 schema 的旧示例仍可核验。声明了 schema 就必须是这一版。
+ACCEPTED_RESULT_SCHEMAS = frozenset({"pfdenoise.fieldmate.results/1"})
+
+
+class ResultSchemaError(ValueError):
+    """结果声明了当前核验器不认识的 schema。此时不得给出 SUPPORTED。"""
 
 
 @dataclass
@@ -196,8 +204,7 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
         ra, rb = _pick(results, pair[0]), _pick(results, pair[1])
         if ra is None or rb is None or metric not in ra or metric not in rb:
             hv.verdict = "UNTESTED"
-            hv.reason = (f"结果里缺少 `{pair[0]}` 或 `{pair[1]}` 的 `{metric}`，"
-                         f"无法判定（缺结果不是否定证据）")
+            hv.reason = _missing_evidence(pair, metric, ra, rb)
             v.hypotheses.append(hv)
             continue
         try:
@@ -232,9 +239,12 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
         # 混淆因素闸门：即使方向成立，若误差量级被分辨率支配，也只能算 INCONCLUSIVE
         # 注意 res_floor 用 is not None 判断：0.0 是合法的「无量化下限」退化值，
         # 真值判断会把它当成「没提供」而绕过闸门。
+        # res_floor 是长度（h/2）。只在假设自己要求这个对照时才拿来比，
+        # 避免把百分比半径漂移或角度误差除以一个长度。
         floor_blocked = False
         floor_ratio = None
-        if res_floor is not None and res_floor > 0:
+        wants_floor = "res_floor" in (h.get("support_required") or [])
+        if wants_floor and res_floor is not None and res_floor > 0:
             denom = max(abs(ca), abs(cb))
             if denom:
                 floor_ratio = denom / res_floor
@@ -306,10 +316,41 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
     return v
 
 
+def _missing_evidence(pair: tuple[str, str], metric: str,
+                      ra: dict | None, rb: dict | None) -> str:
+    """缺指标或求解器失败都不是否定证据。失败原因必须留在判定说明里。"""
+    parts = []
+    for name, row in ((pair[0], ra), (pair[1], rb)):
+        if row is None:
+            parts.append(f"没有求解器 `{name}`")
+            continue
+        if metric in row:
+            continue
+        err = row.get("error") if isinstance(row, dict) else None
+        if err:
+            parts.append(f"`{name}` 运行失败：{err}")
+        else:
+            parts.append(f"`{name}` 缺少指标 `{metric}`")
+    return "无法判定（缺结果不是否定证据）：" + "；".join(parts)
+
+
+def _reject_unknown_schema(res: Any) -> None:
+    if not isinstance(res, dict) or "schema" not in res:
+        return
+    schema = res.get("schema")
+    if schema in ACCEPTED_RESULT_SCHEMAS:
+        return
+    raise ResultSchemaError(
+        f"不兼容的结果 schema {schema!r}；接受 {sorted(ACCEPTED_RESULT_SCHEMAS)}。"
+        "未进行核验，不会给出 SUPPORTED。"
+    )
+
+
 def verify_file(prereg_path: str | Path, results_path: str | Path,
                 meta: dict[str, Any] | None = None) -> Verdict:
     d = json.loads(Path(prereg_path).read_text(encoding="utf-8"))
     res = json.loads(Path(results_path).read_text(encoding="utf-8"))
+    _reject_unknown_schema(res)
     rows = res["rows"] if isinstance(res, dict) and "rows" in res else res
     m = dict(meta or {})
     if isinstance(res, dict):
