@@ -1,0 +1,92 @@
+{
+  "id": "exp-pfdenoise-006",
+  "created": "2026-11-03T01:52:53Z",
+  "status": "registered",
+  "claim": "在跑实验之前固定的球面矩阵上，restored 的 Chamfer 小于 none、laplacian 和 bilateral；半径漂移的绝对值也小于这三者。每一格单独判定。n=320000、k=8、lam=0.2、半径修正 mean(d)-var(d)/mean(d) 在开发种子上选定。本矩阵的种子是 707、808、909，不包含开发时看过的种子。",
+  "mechanism": "restored 先沿局部平面法向走一步（传入法向只定正负号），再把点云相对自身质心缩放到输入距离的去偏平均半径。高斯噪声把平均半径向上偏一个约等于 σ² 的量；点数足够大时，这个偏差大于抽样误差，也大于 laplacian 在球面上剩下的半径偏移。双边滤波的默认步长会把球面明显缩小。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "chamfer(restored) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "restored vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(restored) >= chamfer(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H2",
+      "statement": "chamfer(restored) < chamfer(laplacian)",
+      "metric": "chamfer",
+      "compare": "restored vs laplacian",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(restored) >= chamfer(laplacian)，H2 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H3",
+      "statement": "chamfer(restored) < chamfer(bilateral)",
+      "metric": "chamfer",
+      "compare": "restored vs bilateral",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(restored) >= chamfer(bilateral)，H3 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H4",
+      "statement": "|radius_drift(restored)| < |radius_drift(none)|",
+      "metric": "radius_drift",
+      "compare": "restored vs none",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(restored)| >= |radius_drift(none)|，H4 被推翻",
+      "support_required": ["identity_baseline", "noise_model"],
+      "note": "radius_drift 是平均半径的百分比，不是体积。"
+    },
+    {
+      "id": "H5",
+      "statement": "|radius_drift(restored)| < |radius_drift(laplacian)|",
+      "metric": "radius_drift",
+      "compare": "restored vs laplacian",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(restored)| >= |radius_drift(laplacian)|，H5 被推翻",
+      "support_required": ["noise_model"]
+    },
+    {
+      "id": "H6",
+      "statement": "|radius_drift(restored)| < |radius_drift(bilateral)|",
+      "metric": "radius_drift",
+      "compare": "restored vs bilateral",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(restored)| >= |radius_drift(bilateral)|，H6 被推翻",
+      "support_required": ["noise_model"]
+    }
+  ],
+  "confounds": [
+    "radius_drift 不是体积",
+    "种子",
+    "噪声幅度",
+    "点数必须大到 σ² 偏差盖过抽样误差；这个 n 在开发种子上选定",
+    "Chamfer 相对 none 的差距很小",
+    "dense_mult=1，点到网格代理不用 4 倍密采样；本实验的假设不使用该代理"
+  ],
+  "backend": "pfdenoise",
+  "matrix": {
+    "shape": "sphere",
+    "n": 320000,
+    "dense_mult": 1,
+    "noises": ["gaussian", "gaussian_hi"],
+    "seeds": [707, 808, 909],
+    "solvers": ["none", "laplacian", "bilateral", "restored"]
+  },
+  "reproduce": {
+    "cmd": "python -m pfdenoise matrix --prereg examples/prereg_exp-pfdenoise-006_restored.json --out experiments/exp-pfdenoise-006 --fieldmate ../fieldmate",
+    "shape": "sphere",
+    "n": 320000,
+    "noises": ["gaussian", "gaussian_hi"],
+    "seeds": [707, 808, 909],
+    "solvers": ["none", "laplacian", "bilateral", "restored"]
+  }
+}

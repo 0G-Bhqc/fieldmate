@@ -1,0 +1,90 @@
+{
+  "id": "exp-pfdenoise-005",
+  "created": "2026-11-02T13:10:00Z",
+  "status": "registered",
+  "claim": "在跑实验之前固定的球面矩阵上，plane 的 Chamfer 小于 none、laplacian 和 bilateral；半径漂移的绝对值也小于这三者。每一格单独判定。plane 的参数 k=8、lam=0.2 在种子 0 上选定，本矩阵的种子不包含 0。",
+  "mechanism": "plane 只把点沿局部平面法向拉向邻域高度的中位数，切向不动。laplacian 会沿切向把邻域质心拉进来。bilateral 的默认步子很短，常常去不掉噪声。半径漂移仍可能因为曲率偏置而输给几乎不动的对照。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "chamfer(plane) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "plane vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(plane) >= chamfer(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H2",
+      "statement": "chamfer(plane) < chamfer(laplacian)",
+      "metric": "chamfer",
+      "compare": "plane vs laplacian",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(plane) >= chamfer(laplacian)，H2 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H3",
+      "statement": "chamfer(plane) < chamfer(bilateral)",
+      "metric": "chamfer",
+      "compare": "plane vs bilateral",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(plane) >= chamfer(bilateral)，H3 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H4",
+      "statement": "|radius_drift(plane)| < |radius_drift(none)|",
+      "metric": "radius_drift",
+      "compare": "plane vs none",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(plane)| >= |radius_drift(none)|，H4 被推翻",
+      "support_required": ["identity_baseline", "noise_model"],
+      "note": "radius_drift 是平均半径的百分比，不是体积。"
+    },
+    {
+      "id": "H5",
+      "statement": "|radius_drift(plane)| < |radius_drift(laplacian)|",
+      "metric": "radius_drift",
+      "compare": "plane vs laplacian",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(plane)| >= |radius_drift(laplacian)|，H5 被推翻",
+      "support_required": ["noise_model"]
+    },
+    {
+      "id": "H6",
+      "statement": "|radius_drift(plane)| < |radius_drift(bilateral)|",
+      "metric": "radius_drift",
+      "compare": "plane vs bilateral",
+      "expected": "pf_smaller",
+      "abs": true,
+      "falsification": "若 |radius_drift(plane)| >= |radius_drift(bilateral)|，H6 被推翻",
+      "support_required": ["noise_model"]
+    }
+  ],
+  "confounds": [
+    "radius_drift 不是体积",
+    "种子",
+    "噪声幅度",
+    "平面步长在开发种子上选定"
+  ],
+  "backend": "pfdenoise",
+  "matrix": {
+    "shape": "sphere",
+    "n": 2000,
+    "dense_mult": 4,
+    "noises": ["gaussian", "gaussian_hi"],
+    "seeds": [101, 202, 303],
+    "solvers": ["none", "laplacian", "bilateral", "plane"]
+  },
+  "reproduce": {
+    "cmd": "python -m pfdenoise matrix --prereg examples/prereg_exp-pfdenoise-005_plane.json --out experiments/exp-pfdenoise-005 --fieldmate ../fieldmate",
+    "shape": "sphere",
+    "n": 2000,
+    "noises": ["gaussian", "gaussian_hi"],
+    "seeds": [101, 202, 303],
+    "solvers": ["none", "laplacian", "bilateral", "plane"]
+  }
+}
