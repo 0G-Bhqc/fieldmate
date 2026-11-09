@@ -19,23 +19,42 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import os
+import re
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .prereg import Prereg
 
-__all__ = ["Verdict", "HypothesisVerdict", "ResultSchemaError",
+__all__ = ["Verdict", "HypothesisVerdict", "ResultSchemaError", "BindingError",
            "ACCEPTED_RESULT_SCHEMAS", "verify", "verify_file", "verify_markdown"]
 
+# 比较符写错是配置错误。不能落到 _cmp 的默认 False，再被写成 REFUTED。
+KNOWN_EXPECTED = frozenset({
+    "pf_smaller", "pf_larger", "equal", "exists_counterexample",
+})
+_IDENTITY_SOLVERS = frozenset({"none", "identity", "no-op"})
+# 矩阵单元是「父实验 / 噪声 / seed-整数」。父 id 相等才算同一预注册的子实验。
+_CELL_TAIL = re.compile(r"^[A-Za-z0-9_]+/seed-[0-9]+$")
+
 # 缺省 schema 的旧示例仍可核验。声明了 schema 就必须是这一版。
-ACCEPTED_RESULT_SCHEMAS = frozenset({"pfdenoise.fieldmate.results/1"})
+ACCEPTED_RESULT_SCHEMAS = frozenset({
+    "pfdenoise.fieldmate.results/1",
+    "pfdenoise.fieldmate.results/2",
+})
 
 
 class ResultSchemaError(ValueError):
     """结果声明了当前核验器不认识的 schema。此时不得给出 SUPPORTED。"""
+
+
+class BindingError(ValueError):
+    """严格模式下结果没有预注册摘要。此时不得给出科学判定。"""
 
 
 @dataclass
@@ -60,6 +79,10 @@ class Verdict:
     backfilled: bool = False            # 结果早于预注册 = 事后补注册
     hypotheses: list[HypothesisVerdict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    # ok：可以读科学判定。config_error / binding_mismatch：不得当成支持或推翻。
+    status: str = "ok"
+    # matched / unverified / mismatch / unbound（内存入口没有文件字节）
+    binding: str = "unbound"
 
     @property
     def supported(self) -> list[str]:
@@ -75,7 +98,8 @@ class Verdict:
 
     def to_dict(self) -> dict[str, Any]:
         return {"prereg_id": self.prereg_id, "created": self.created,
-                "backfilled": self.backfilled, "supported": self.supported,
+                "backfilled": self.backfilled, "status": self.status,
+                "binding": self.binding, "supported": self.supported,
                 "refuted": self.refuted, "inconclusive": self.inconclusive,
                 "hypotheses": [h.to_dict() for h in self.hypotheses],
                 "notes": self.notes}
@@ -89,13 +113,6 @@ def _split_compare(compare: str) -> tuple[str, str] | None:
     return a.strip(), b.strip()
 
 
-def _pick(rows: list[dict], name: str) -> dict | None:
-    for r in rows:
-        if str(r.get("solver", "")).lower() == name.lower():
-            return r
-    return None
-
-
 def _cmp(a: float, b: float, expected: str) -> bool:
     if expected == "pf_smaller":
         return a < b
@@ -103,25 +120,119 @@ def _cmp(a: float, b: float, expected: str) -> bool:
         return a > b
     if expected == "equal":
         return abs(a - b) <= 1e-9
+    raise ValueError(f"未知比较符 {expected}")
+
+
+def _parse_iso(s: str) -> tuple[datetime | None, str]:
+    """返回 (时刻, 标注)。无时区按 UTC 解释；非法日期不参与先后比较。"""
+    text = str(s).strip()
+    if not text:
+        return None, "invalid"
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None, "invalid"
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc), "naive_as_utc"
+    return dt, "aware"
+
+
+def _compare_times(a: str, b: str) -> tuple[bool, list[str]]:
+    """只比较能解析的时刻。非法日期不再退回字符串序，避免误判事后补注册。"""
+    da, na = _parse_iso(a)
+    db, nb = _parse_iso(b)
+    notes: list[str] = []
+    if "naive_as_utc" in (na, nb):
+        notes.append("无时区的时间按 UTC 解释，只用于记录先后，不是外部可信时间证明。")
+    if da is None or db is None:
+        notes.append(
+            "时间无法解析，不据此判断是否事后补注册。"
+            "记录中的时间和本机 mtime 都只是来源信息，不是外部可信时间证明。")
+        return False, notes
+    return da < db, notes
+
+
+def _as_number(value: Any) -> float:
+    """布尔值是 int 的子类，float(True) 会变成 1。这里明确拒绝。"""
+    if isinstance(value, bool):
+        raise TypeError("bool")
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        return float(value.strip())
+    raise TypeError(type(value).__name__)
+
+
+def _index_rows(results: list[Any]) -> dict[str, list[dict]]:
+    grouped: dict[str, list[dict]] = {}
+    for row in results:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("solver", "")).strip()
+        if not name:
+            continue
+        grouped.setdefault(name.lower(), []).append(row)
+    return grouped
+
+
+def _failed(row: dict) -> bool:
+    if "error" not in row:
+        return False
+    err = row.get("error")
+    return err is not None and err != ""
+
+
+def _identity_ready(grouped: dict[str, list[dict]], metric: str) -> bool:
+    """恒等基线要这一行真的跑成，并且当前指标是有限数值。只看到名字不算齐备。"""
+    for name in _IDENTITY_SOLVERS:
+        group = grouped.get(name) or []
+        if not group:
+            continue
+        if len(group) != 1 or _failed(group[0]) or metric not in group[0]:
+            return False
+        try:
+            value = _as_number(group[0][metric])
+        except (TypeError, ValueError):
+            return False
+        return math.isfinite(value)
     return False
 
 
-def _parse_iso(s: str):
-    from datetime import datetime
-    try:
-        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except (ValueError, TypeError):
+def _norm_sha256(value: str) -> str:
+    text = value.strip().lower()
+    if text.startswith("sha256:"):
+        text = text[7:]
+    return text
+
+
+def _declared_prereg_sha(res: Any) -> str | None:
+    if not isinstance(res, dict):
         return None
+    direct = res.get("prereg_sha256")
+    if isinstance(direct, str) and direct.strip():
+        return direct
+    prereg = res.get("prereg")
+    if isinstance(prereg, dict):
+        nested = prereg.get("sha256")
+        if isinstance(nested, str) and nested.strip():
+            return nested
+    return None
 
 
-def _is_before(a: str, b: str) -> bool:
-    """时间先后判定：能解析成 ISO 就按时间比（容忍时区偏移/精度差异），
-    解析不了才退回字符串比较。早先版本裸字符串比较，结果文件若带
-    `+00:00` 时区后缀会误判事后补注册。"""
-    da, db = _parse_iso(a), _parse_iso(b)
-    if da is not None and db is not None:
-        return da < db
-    return str(a) < str(b)
+def experiment_binding_problem(prereg_id: str | None, experiment_id: str | None) -> str | None:
+    """父实验 id 与 `父实验/噪声/seed-N` 都合法。其他写法不能靠字符串相等放行。"""
+    if not experiment_id:
+        return None
+    parent = str(prereg_id or "").strip()
+    child = str(experiment_id).strip()
+    if not parent:
+        return "结果声明了 experiment_id，预注册没有 id"
+    if child == parent:
+        return None
+    prefix = parent + "/"
+    if child.startswith(prefix) and _CELL_TAIL.fullmatch(child[len(prefix):]):
+        return None
+    return f"experiment_id `{child}` 不属于预注册 `{parent}` 的矩阵单元"
 
 
 def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
@@ -133,17 +244,41 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
     """
     d = prereg.to_dict() if isinstance(prereg, Prereg) else prereg
     meta = meta or {}
-    v = Verdict(prereg_id=d.get("id", "?"), created=d.get("created", ""))
+    v = Verdict(prereg_id=d.get("id", "?"), created=d.get("created", ""),
+                binding=str(meta.get("binding") or "unbound"))
 
-    # 事后补注册检测：结果时间早于预注册时间 -> 不可信
+    # 事后补注册检测：结果时间早于预注册时间 -> 不可信。
+    # 无法解析的日期不参与比较。mtime 和记录时间都只是来源，不是外部证明。
     rc = meta.get("created")
     if rc and d.get("created"):
-        v.backfilled = _is_before(str(rc), str(d["created"]))
+        v.backfilled, time_notes = _compare_times(str(rc), str(d["created"]))
+        v.notes.extend(time_notes)
         if v.backfilled:
             v.notes.append(
                 f"⚠ 结果时间 `{rc}` **早于**预注册时间 `{d['created']}` —— "
-                f"这是**事后补注册**。审稿人一眼能看出来，整篇的可信度都要打折。")
+                f"这是**事后补注册**。审稿人一眼能看出来，整篇的可信度都要打折。"
+                "这个比较只使用记录中的时间，不是外部可信时间证明。")
+    if meta.get("created_source") == "file_mtime":
+        v.notes.append("结果时间来自本机文件 mtime，只记录来源，不是外部可信时间证明。")
+    if meta.get("binding_problem"):
+        v.notes.append(str(meta["binding_problem"]))
+    if v.binding == "unverified":
+        v.notes.append(
+            "结果没有声明预注册 SHA-256，绑定状态为 unverified。"
+            "兼容模式仍核验，这不是内容已绑定的证明。")
+    if v.binding == "mismatch":
+        v.status = "binding_mismatch"
+        reason = ("预注册绑定失败，拒绝出具科学判定。"
+                  + (f" {meta.get('binding_problem')}" if meta.get("binding_problem") else ""))
+        for h in d.get("hypotheses", []):
+            hv = HypothesisVerdict(id=h.get("id", "?"), statement=h.get("statement", ""),
+                                   metric=h.get("metric", ""), verdict="UNTESTED", reason=reason)
+            v.hypotheses.append(hv)
+        if not v.hypotheses:
+            v.notes.append("预注册里没有任何假设，等于没有验证计划")
+        return v
 
+    grouped = _index_rows(results)
     res_floor = meta.get("res_floor")
     if res_floor is None:
         for r in results:
@@ -151,15 +286,20 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
                 res_floor = r["res_floor"]
                 break
 
-    # 「必要对照是否在场」的全局检查（verify 自包含，不依赖先跑 prereg --results）
-    has_identity = any(isinstance(r, dict)
-                       and str(r.get("solver", "")).lower() in ("none", "identity", "no-op")
-                       for r in results)
     noise_declared = bool(meta.get("noise") or meta.get("noise_model"))
 
     for h in d.get("hypotheses", []):
         hv = HypothesisVerdict(id=h.get("id", "?"), statement=h.get("statement", ""),
                                metric=h.get("metric", ""))
+        expected = h.get("expected", "")
+        if not isinstance(expected, str) or expected not in KNOWN_EXPECTED:
+            hv.verdict = "CONFIG_ERROR"
+            hv.reason = (f"比较符 `{expected}` 不是合法取值"
+                         f"（{' / '.join(sorted(KNOWN_EXPECTED))}）。"
+                         "这是配置错误，不是假设被推翻。")
+            v.status = "config_error"
+            v.hypotheses.append(hv)
+            continue
 
         # 「存在反例」型假设：判定材料是结果 meta 里显式给出的反例清单，
         # 不是 A vs B 两个数的比较。早先版本落进通用比较路径，_cmp 对它
@@ -201,14 +341,20 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
             hv.reason = "无法定位比较对象（`compare` 需为 'A vs B' 格式）或未指定指标"
             v.hypotheses.append(hv)
             continue
-        ra, rb = _pick(results, pair[0]), _pick(results, pair[1])
-        if ra is None or rb is None or metric not in ra or metric not in rb:
+        ra, ra_problem = _one_row(grouped, pair[0])
+        rb, rb_problem = _one_row(grouped, pair[1])
+        unavailable = (
+            ra_problem or rb_problem or ra is None or rb is None
+            or _failed(ra) or _failed(rb)
+            or metric not in ra or metric not in rb
+        )
+        if unavailable:
             hv.verdict = "UNTESTED"
-            hv.reason = _missing_evidence(pair, metric, ra, rb)
+            hv.reason = _missing_evidence(pair, metric, ra, rb, ra_problem, rb_problem)
             v.hypotheses.append(hv)
             continue
         try:
-            a, b = float(ra[metric]), float(rb[metric])
+            a, b = _as_number(ra[metric]), _as_number(rb[metric])
         except (TypeError, ValueError):
             # 极端输入防御：指标值是字符串/None/嵌套结构时给出可读的
             # UNTESTED，而不是让 float() 的 traceback 直接炸穿 CLI
@@ -217,7 +363,6 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
                          f"（{pair[0]}={ra[metric]!r} / {pair[1]}={rb[metric]!r}），无法判定")
             v.hypotheses.append(hv)
             continue
-        import math
         if math.isnan(a) or math.isnan(b) or math.isinf(a) or math.isinf(b):
             hv.verdict = "INCONCLUSIVE"
             hv.reason = (f"`{metric}` 实测值出现非有限数 NaN/Inf 发散"
@@ -262,10 +407,10 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
                 # 提供了 0.0 视为「显式声明无量化下限」，对照算在场、只是不阻断
                 missing_guards.append(
                     "res_floor（结果未提供该字段，无法排除「分辨率不足」混淆）")
-            elif req == "identity_baseline" and not has_identity:
+            elif req == "identity_baseline" and not _identity_ready(grouped, metric):
                 missing_guards.append(
-                    "identity_baseline（结果里没有 none/identity 基线，"
-                    "无法排除「指标变化是数据本身的效应」）")
+                    "identity_baseline（恒等基线缺失、重复、运行失败，"
+                    "或当前指标不是有限数值）")
             elif req == "noise_model" and not noise_declared:
                 missing_guards.append(
                     "noise_model（结果未声明噪声模型，结论无法判断可迁移性）")
@@ -311,26 +456,39 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
     if v.supported and v.refuted:
         v.notes.append("出现**部分支持、部分推翻**的混合结果——这是常态，"
                        "论文里要分别陈述，不要只报支持的那几条。")
-    if not v.supported and not v.refuted and not v.inconclusive:
+    if v.status == "ok" and not v.supported and not v.refuted and not v.inconclusive:
         v.notes.append("没有任何假设得到判定：检查结果数据是否完整")
     return v
 
 
+def _one_row(grouped: dict[str, list[dict]], name: str) -> tuple[dict | None, str | None]:
+    group = grouped.get(name.lower()) or []
+    if not group:
+        return None, None
+    if len(group) > 1:
+        return None, "duplicate"
+    return group[0], None
+
+
 def _missing_evidence(pair: tuple[str, str], metric: str,
-                      ra: dict | None, rb: dict | None) -> str:
-    """缺指标或求解器失败都不是否定证据。失败原因必须留在判定说明里。"""
+                      ra: dict | None, rb: dict | None,
+                      ra_problem: str | None = None,
+                      rb_problem: str | None = None) -> str:
+    """缺指标、重复求解器或运行失败都不是否定证据。失败原因必须留在判定说明里。"""
     parts = []
-    for name, row in ((pair[0], ra), (pair[1], rb)):
+    for name, row, problem in ((pair[0], ra, ra_problem), (pair[1], rb, rb_problem)):
+        if problem == "duplicate":
+            parts.append(f"求解器 `{name}` 重复出现，无法确定用哪一行")
+            continue
         if row is None:
             parts.append(f"没有求解器 `{name}`")
             continue
+        if _failed(row):
+            parts.append(f"`{name}` 运行失败：{row.get('error')}")
+            continue
         if metric in row:
             continue
-        err = row.get("error") if isinstance(row, dict) else None
-        if err:
-            parts.append(f"`{name}` 运行失败：{err}")
-        else:
-            parts.append(f"`{name}` 缺少指标 `{metric}`")
+        parts.append(f"`{name}` 缺少指标 `{metric}`")
     return "无法判定（缺结果不是否定证据）：" + "；".join(parts)
 
 
@@ -346,9 +504,34 @@ def _reject_unknown_schema(res: Any) -> None:
     )
 
 
+def _frozen_config_problem(prereg: dict[str, Any], result: Any) -> str | None:
+    """预注册 reproduce 与结果 config 都写了的字段必须相同。缺一边的旧文件跳过。"""
+    if not isinstance(result, dict):
+        return None
+    declared = prereg.get("reproduce")
+    actual = result.get("config")
+    if not isinstance(declared, dict) or not isinstance(actual, dict):
+        return None
+    for key in ("shape", "n", "noise", "seed", "solvers"):
+        if key not in declared or key not in actual:
+            continue
+        want, got = declared[key], actual[key]
+        if key == "solvers":
+            same = [str(item) for item in want] == [str(item) for item in got]
+        elif key in ("n", "seed"):
+            same = int(want) == int(got)
+        else:
+            same = str(want) == str(got)
+        if not same:
+            return f"冻结条件 `{key}` 不一致：预注册 {want!r}，结果 {got!r}"
+    return None
+
+
 def verify_file(prereg_path: str | Path, results_path: str | Path,
-                meta: dict[str, Any] | None = None) -> Verdict:
-    d = json.loads(Path(prereg_path).read_text(encoding="utf-8"))
+                meta: dict[str, Any] | None = None, *, strict: bool = False) -> Verdict:
+    raw = Path(prereg_path).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    d = json.loads(raw.decode("utf-8"))
     res = json.loads(Path(results_path).read_text(encoding="utf-8"))
     _reject_unknown_schema(res)
     rows = res["rows"] if isinstance(res, dict) and "rows" in res else res
@@ -357,7 +540,32 @@ def verify_file(prereg_path: str | Path, results_path: str | Path,
         for k in ("res_floor", "noise", "created", "solver", "solvers"):
             if k in res:
                 m.setdefault(k, res[k])
-    m.setdefault("created", _mtime_iso(results_path))
+        if "counterexamples" in res:
+            m.setdefault("counterexamples", res["counterexamples"])
+    if "created" not in m:
+        m["created"] = _mtime_iso(results_path)
+        m["created_source"] = "file_mtime"
+    else:
+        m.setdefault("created_source", "result")
+    problem = experiment_binding_problem(
+        d.get("id"), res.get("experiment_id") if isinstance(res, dict) else None)
+    if problem is None:
+        problem = _frozen_config_problem(d, res)
+    declared = _declared_prereg_sha(res)
+    if problem:
+        m["binding"] = "mismatch"
+        m["binding_problem"] = problem
+    elif declared is None:
+        if strict:
+            raise BindingError(
+                "严格模式要求结果声明预注册 SHA-256（prereg.sha256 或 prereg_sha256）。"
+                "未进行科学判定。")
+        m["binding"] = "unverified"
+    elif _norm_sha256(declared) != digest:
+        m["binding"] = "mismatch"
+        m["binding_problem"] = "预注册文件 SHA-256 与结果声明不一致"
+    else:
+        m["binding"] = "matched"
     return verify(d, rows, m)
 
 
@@ -380,7 +588,14 @@ def verify_markdown(v: Verdict, d: dict[str, Any]) -> str:
     L = ["## 结果核验（对照预注册）\n"]
     L.append(f"> 预注册 `{v.prereg_id}`　注册于 `{v.created}`\n")
     if v.backfilled:
-        L.append("> ⚠ **事后补注册**——结果早于预注册，可信度受损。\n")
+        L.append("> ⚠ **事后补注册**——记录中的结果时间早于预注册。"
+                 "这只是来源信息，不是外部可信时间证明。\n")
+    if v.binding == "mismatch" or v.status == "binding_mismatch":
+        L.append("> **未出具科学判定**：预注册绑定失败。\n")
+    elif v.binding == "unverified":
+        L.append("> 预注册摘要未声明，绑定状态为 unverified。下面的判定不是内容绑定证明。\n")
+    elif v.status == "config_error":
+        L.append("> 存在配置错误。配置错误不是假设被推翻。\n")
     L.append(f"**主张**：{_md(d.get('claim', ''))}\n")
     L.append(f"**结论**：✅ 支持 {len(v.supported)} 条　"
              f"❌ 推翻 {len(v.refuted)} 条　"
@@ -388,7 +603,8 @@ def verify_markdown(v: Verdict, d: dict[str, Any]) -> str:
     L.append("| # | 假设 | 判定 | 实测 | 说明 |")
     L.append("|---|---|---|---|---|")
     icon = {"SUPPORTED": "✅ SUPPORTED", "REFUTED": "❌ REFUTED",
-            "INCONCLUSIVE": "⚠ INCONCLUSIVE", "UNTESTED": "· UNTESTED"}
+            "INCONCLUSIVE": "⚠ INCONCLUSIVE", "UNTESTED": "· UNTESTED",
+            "CONFIG_ERROR": "⛔ CONFIG_ERROR"}
     for h in v.hypotheses:
         L.append("| {} | {} | {} | {} | {} |".format(
             _md(h.id), _md(h.statement), icon.get(h.verdict, h.verdict),

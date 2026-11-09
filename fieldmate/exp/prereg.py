@@ -195,9 +195,12 @@ def validate(d: dict[str, Any], results: dict[str, Any] | None = None) -> list[s
                 f"假设 {tag} 的 `falsification` 没有明确的认输措辞"
                 f"（需包含 {'/'.join(SUPPORT_TOKENS)} 之一）—— "
                 f"「验证一下 X」不是可证伪主张")
-        if h.get("expected") not in ("pf_smaller", "pf_larger", "equal",
-                                     "exists_counterexample"):
-            problems.append(f"假设 {tag} 的 `expected` 取值非法：{h.get('expected')}")
+        expected = h.get("expected")
+        if not isinstance(expected, str) or expected not in (
+                "pf_smaller", "pf_larger", "equal", "exists_counterexample"):
+            problems.append(
+                f"假设 {tag} 的 `expected` 必须是字符串比较符，"
+                f"收到 {type(expected).__name__}：{expected!r}")
         for req in (h.get("support_required") or []):
             if req not in CONFOUND_GUARDS:
                 problems.append(f"假设 {tag} 引用了未知对照项 `{req}`")

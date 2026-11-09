@@ -104,3 +104,11 @@ def test_legacy_results_without_schema_still_verify(tmp_path: Path):
     results = _write(tmp_path, "results.json", doc)
     verdict = verify_file(prereg, results)
     assert verdict.hypotheses[0].verdict == "SUPPORTED"
+
+
+def test_schema_v2_uses_the_same_verdicts(tmp_path: Path):
+    prereg = _write(tmp_path, "prereg.json", PREREG)
+    results = _write(tmp_path, "results.json", _results(schema="pfdenoise.fieldmate.results/2"))
+    verdict = verify_file(prereg, results)
+    assert verdict.hypotheses[0].verdict == "SUPPORTED"
+    assert verdict.hypotheses[1].verdict == "INCONCLUSIVE"

@@ -1,0 +1,42 @@
+{
+  "id": "exp-pfdenoise-009",
+  "created": "2026-11-09T12:20:00Z",
+  "status": "registered",
+  "claim": "在确认种子 7 上，IPOL 2017.179 的双边滤波比不做处理更靠近球面。半径在形状种子 0 上选定，种子 7 不参与选参。",
+  "mechanism": "外部程序只接收不带法向的 XYZ，自己估计回归平面法向。半径 0.20、法向半径 0.20、迭代 1 次。邻居少于 5 的点不会被写进输出。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(ipol_bilateral) < p2s(none)",
+      "metric": "p2s",
+      "compare": "ipol_bilateral vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(ipol_bilateral) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H2",
+      "statement": "chamfer(ipol_bilateral) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "ipol_bilateral vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(ipol_bilateral) >= chamfer(none)，H2 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "半径来自形状种子 0 的开发选择",
+    "输出点数可以少于输入",
+    "构建没有复现作者随包结果的逐点坐标"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape sphere -n 2000 --noise gaussian --seed 7 --solvers none ipol_bilateral --prereg ../fieldmate/examples/prereg_exp-pfdenoise-009_ipol.json --json experiments/exp-pfdenoise-009/results.json",
+    "shape": "sphere",
+    "n": 2000,
+    "noise": "gaussian",
+    "seed": 7,
+    "solvers": ["none", "ipol_bilateral"],
+    "ipol": {"radius": 0.2, "normal_radius": 0.2, "iterations": 1, "oriented": false}
+  }
+}

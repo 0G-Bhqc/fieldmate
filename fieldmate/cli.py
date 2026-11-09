@@ -351,13 +351,13 @@ def _cmd_verify(args) -> int:
     """结果核验：把实测结果对回预注册。"""
     import json as _json
 
-    from .exp.verify import ResultSchemaError, verify_file, verify_markdown
+    from .exp.verify import BindingError, ResultSchemaError, verify_file, verify_markdown
     if not args.prereg or not args.results:
         print("[validate] 需要 --prereg 与 --results", file=sys.stderr)
         return EXIT_ARGS
     try:
-        v = verify_file(args.prereg, args.results)
-    except ResultSchemaError as exc:
+        v = verify_file(args.prereg, args.results, strict=bool(args.strict))
+    except (ResultSchemaError, BindingError) as exc:
         print(f"[validate] {exc}", file=sys.stderr)
         return EXIT_VALIDATION
     d = _json.loads(Path(args.prereg).read_text(encoding="utf-8"))
@@ -369,7 +369,10 @@ def _cmd_verify(args) -> int:
         Path(args.out).write_text(_json.dumps(v.to_dict(), ensure_ascii=False, indent=2),
                                   encoding="utf-8")
         print(f"[out] {args.out}", file=sys.stderr)
-    # 5 = 有假设被真推翻。负结果本身不是命令失败，但调用方应当知道。
+    # 配置错误和绑定失败是校验失败（1），不能用「假设被推翻」（5）表达。
+    # 5 只留给科学上的 REFUTED。负结果本身不是命令失败，但调用方应当知道。
+    if v.status in ("config_error", "binding_mismatch"):
+        return EXIT_VALIDATION
     return EXIT_REFUTED if v.refuted else EXIT_OK
 
 
@@ -937,6 +940,8 @@ def main(argv: list[str] | None = None) -> int:
     vf = sub.add_parser("verify", help="结果核验：对照预注册给出三态判定")
     vf.add_argument("--prereg", required=True)
     vf.add_argument("--results", required=True)
+    vf.add_argument("--strict", action="store_true",
+                    help="要求结果声明与预注册文件一致的 SHA-256；缺摘要直接拒绝")
     vf.add_argument("--format", choices=["markdown", "json"], default="markdown")
     vf.add_argument("--out")
     vf.set_defaults(func=_cmd_verify)

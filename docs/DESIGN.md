@@ -83,7 +83,7 @@ python -m fieldmate gaps --corpus <manifest> --format json
 | `coverage` | **3** | 语料存在 NO_COVERAGE 技术线——别拿它当该方向的证据源 |
 | `topics` `harvest` `read` | 0 / 1 / 2 | `harvest` 全被闸门拒收=4（一条没进，同类语义）；`read` 无可解析 PDF=2 |
 | `prereg` | 1 | 预注册不合格（缺认输条件/必需对照） |
-| `verify` | **5** | 有假设被真推翻——负结果不是命令失败，但调用方应当知道 |
+| `verify` | **5** | 有假设被真推翻——负结果不是命令失败，但调用方应当知道。配置错误、schema 不符、预注册摘要不匹配返回 **1**，不把它们写成推翻 |
 
 ## 6. 扩展规则（加一条缺陷）
 
