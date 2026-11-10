@@ -505,24 +505,23 @@ def _reject_unknown_schema(res: Any) -> None:
 
 
 def _frozen_config_problem(prereg: dict[str, Any], result: Any) -> str | None:
-    """预注册 reproduce 与结果 config 都写了的字段必须相同。缺一边的旧文件跳过。"""
+    """v2 结果必须回报冻结字段，旧文件仍允许缺少追溯字段。"""
     if not isinstance(result, dict):
         return None
     declared = prereg.get("reproduce")
     actual = result.get("config")
-    if not isinstance(declared, dict) or not isinstance(actual, dict):
+    if not isinstance(declared, dict):
         return None
-    for key in ("shape", "n", "noise", "seed", "solvers"):
-        if key not in declared or key not in actual:
+    is_v2 = result.get("schema") == "pfdenoise.fieldmate.results/2"
+    for key in ("shape", "n", "noise", "seed", "solvers", "dense_mult", "solver_kwargs"):
+        if key not in declared:
+            continue
+        if not isinstance(actual, dict) or key not in actual:
+            if is_v2:
+                return f"结果缺少冻结条件 `{key}`"
             continue
         want, got = declared[key], actual[key]
-        if key == "solvers":
-            same = [str(item) for item in want] == [str(item) for item in got]
-        elif key in ("n", "seed"):
-            same = int(want) == int(got)
-        else:
-            same = str(want) == str(got)
-        if not same:
+        if type(want) is not type(got) or want != got:
             return f"冻结条件 `{key}` 不一致：预注册 {want!r}，结果 {got!r}"
     return None
 

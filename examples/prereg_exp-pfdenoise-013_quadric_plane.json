@@ -1,0 +1,40 @@
+{
+  "id": "exp-pfdenoise-013",
+  "created": "2026-11-09T12:40:00Z",
+  "status": "registered",
+  "claim": "确认种子 7 的平面上，固定平面和固定二次拟合的解析距离都低于不做处理。容差门槛是不高于不做处理 0.001；方向假设更严。",
+  "mechanism": "同一 48 近邻和限幅。平面没有曲率，二次项应接近零。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(fixed_plane) < p2s(none)",
+      "metric": "p2s",
+      "compare": "fixed_plane vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(fixed_plane) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H2",
+      "statement": "p2s(fixed_quadric) < p2s(none)",
+      "metric": "p2s",
+      "compare": "fixed_quadric vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(fixed_quadric) >= p2s(none)，H2 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "参数在形状种子 0 上选定",
+    "平面采样的边界点邻域不完整"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape plane -n 2000 --noise gaussian --seed 7 --solvers none fixed_plane fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-013_quadric_plane.json --json experiments/exp-pfdenoise-013/results.json",
+    "shape": "plane",
+    "n": 2000,
+    "noise": "gaussian",
+    "seed": 7,
+    "solvers": ["none", "fixed_plane", "fixed_quadric"]
+  }
+}

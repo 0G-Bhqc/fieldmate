@@ -1,0 +1,31 @@
+{
+  "id": "exp-pfdenoise-012",
+  "created": "2026-11-09T12:40:00Z",
+  "status": "registered",
+  "claim": "确认种子 7 的环面上，固定二次拟合的解析距离低于不做处理。参数与球面开发选择相同，不再为环面重选。",
+  "mechanism": "一次 48 近邻二次拟合。平面拟合共用近邻和限幅，用来看收缩，不设方向假设。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(fixed_quadric) < p2s(none)",
+      "metric": "p2s",
+      "compare": "fixed_quadric vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(fixed_quadric) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "参数沿用球面、环面和平面的形状种子 0 选择",
+    "环面内环的切平面估计可能更差"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape torus -n 2000 --noise gaussian --seed 7 --solvers none fixed_plane fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-012_quadric_torus.json --json experiments/exp-pfdenoise-012/results.json",
+    "shape": "torus",
+    "n": 2000,
+    "noise": "gaussian",
+    "seed": 7,
+    "solvers": ["none", "fixed_plane", "fixed_quadric"]
+  }
+}

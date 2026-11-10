@@ -1,0 +1,33 @@
+{
+  "id": "exp-pfdenoise-022",
+  "created": "2026-11-09T14:23:30Z",
+  "status": "registered",
+  "claim": "确认种子 17 的薄双层上，空间相关切向偏移下，不做处理的解析距离低于固定二次拟合。方向沿用开发矩阵里薄双层变差的记录。",
+  "mechanism": "一次 48 近邻二次拟合。aniso 使用模型默认参数，不丢点，所以保留按下标计算的来源层距离。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(none) < p2s(fixed_quadric)",
+      "metric": "p2s",
+      "compare": "none vs fixed_quadric",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(none) >= p2s(fixed_quadric)，H1 被推翻。那表示这一噪声下固定二次拟合没有比原始点云更远离曲面。",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "014 到 016 已经跑完。本文件在那之后登记",
+    "假设只约束最近表面距离，不把跨层率写成判定"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape bilayer -n 2000 --noise aniso --seed 17 --solvers none fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-022_bilayer_aniso.json --json experiments/exp-pfdenoise-022/results.json",
+    "shape": "bilayer",
+    "n": 2000,
+    "noise": "aniso",
+    "seed": 17,
+    "solvers": ["none", "fixed_quadric"],
+    "dense_mult": 4,
+    "solver_kwargs": {}
+  }
+}

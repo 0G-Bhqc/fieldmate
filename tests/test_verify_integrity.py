@@ -80,6 +80,23 @@ def test_unknown_expected_is_config_error_not_refuted():
     assert verdict.refuted == []
 
 
+def test_v2_cannot_omit_a_frozen_solver_parameter(tmp_path: Path):
+    prereg = _write(tmp_path, "prereg.json", _prereg(reproduce={
+        "solver_kwargs": {"a": {"strength": 0.5}},
+    }))
+    digest = __import__("hashlib").sha256(prereg.read_bytes()).hexdigest()
+    results = _write(tmp_path, "results.json", {
+        "schema": "pfdenoise.fieldmate.results/2",
+        "prereg_sha256": digest,
+        "config": {},
+        "rows": _rows(),
+    })
+    verdict = verify_file(prereg, results, strict=True)
+    assert verdict.status == "binding_mismatch"
+    assert any("solver_kwargs" in note for note in verdict.notes)
+    assert not verdict.supported
+
+
 def test_bool_metric_is_not_a_number():
     rows = [{"solver": "a", "drift": True}, {"solver": "b", "drift": 0.2}]
     verdict = verify(_prereg(), rows, {})

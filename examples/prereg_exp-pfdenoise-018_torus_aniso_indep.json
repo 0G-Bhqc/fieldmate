@@ -1,0 +1,33 @@
+{
+  "id": "exp-pfdenoise-018",
+  "created": "2026-11-09T14:23:30Z",
+  "status": "registered",
+  "claim": "确认种子 17 的环面上，固定二次拟合在逐点独立的各向异性噪声下，解析距离低于不做处理。方向沿用高斯环面 012。",
+  "mechanism": "一次 48 近邻二次拟合，k=48、alpha=1。稳定性筛选不进入求解器。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(fixed_quadric) < p2s(none)",
+      "metric": "p2s",
+      "compare": "fixed_quadric vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(fixed_quadric) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "014 到 016 已经跑完。本文件在那之后登记，假设方向不根据那三格的数值调整",
+    "几何仍是开发用的环面"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape torus -n 2000 --noise aniso_indep --seed 17 --solvers none fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-018_torus_aniso_indep.json --json experiments/exp-pfdenoise-018/results.json",
+    "shape": "torus",
+    "n": 2000,
+    "noise": "aniso_indep",
+    "seed": 17,
+    "solvers": ["none", "fixed_quadric"],
+    "dense_mult": 4,
+    "solver_kwargs": {}
+  }
+}
