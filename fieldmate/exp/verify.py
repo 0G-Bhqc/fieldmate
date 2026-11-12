@@ -510,19 +510,58 @@ def _frozen_config_problem(prereg: dict[str, Any], result: Any) -> str | None:
         return None
     declared = prereg.get("reproduce")
     actual = result.get("config")
-    if not isinstance(declared, dict):
-        return None
     is_v2 = result.get("schema") == "pfdenoise.fieldmate.results/2"
-    for key in ("shape", "n", "noise", "seed", "solvers", "dense_mult", "solver_kwargs"):
-        if key not in declared:
+    if isinstance(declared, dict):
+        for key in ("shape", "n", "noise", "seed", "solvers", "dense_mult", "solver_kwargs"):
+            if key not in declared:
+                continue
+            if not isinstance(actual, dict) or key not in actual:
+                if is_v2:
+                    return f"结果缺少冻结条件 `{key}`"
+                continue
+            want, got = declared[key], actual[key]
+            if type(want) is not type(got) or want != got:
+                return f"冻结条件 `{key}` 不一致：预注册 {want!r}，结果 {got!r}"
+
+    matrix = prereg.get("matrix")
+    if not isinstance(matrix, dict):
+        if "matrix" in prereg and is_v2:
+            return "预注册矩阵必须是对象"
+        return None
+    if is_v2:
+        required = ("shape", "n", "solvers", "noises", "seeds")
+        missing = [key for key in required if key not in matrix]
+        if missing:
+            return f"预注册矩阵缺少冻结条件 {missing}"
+    for key in ("protocol", "shape", "n", "solvers", "dense_mult", "solver_kwargs"):
+        if key not in matrix:
             continue
         if not isinstance(actual, dict) or key not in actual:
             if is_v2:
-                return f"结果缺少冻结条件 `{key}`"
+                return f"矩阵结果缺少冻结条件 `{key}`"
             continue
-        want, got = declared[key], actual[key]
-        if type(want) is not type(got) or want != got:
-            return f"冻结条件 `{key}` 不一致：预注册 {want!r}，结果 {got!r}"
+        if type(actual[key]) is not type(matrix[key]) or actual[key] != matrix[key]:
+            return f"矩阵冻结条件 `{key}` 不一致"
+    for key, collection in (("noise", "noises"), ("seed", "seeds")):
+        if collection not in matrix:
+            continue
+        allowed = matrix[collection]
+        if not isinstance(allowed, list) or not allowed:
+            return f"预注册矩阵 `{collection}` 无效"
+        if not isinstance(actual, dict) or key not in actual:
+            if is_v2:
+                return f"矩阵结果缺少冻结条件 `{key}`"
+            continue
+        got = actual[key]
+        if not any(type(got) is type(value) and got == value for value in allowed):
+            return f"矩阵条件 `{key}` 未注册"
+    if isinstance(actual, dict) and "noise" in actual and "seed" in actual:
+        parent = prereg.get("id")
+        result_id = result.get("experiment_id")
+        expected = f"{parent}/{actual['noise']}/seed-{actual['seed']}"
+        allowed_ids = (expected,) if is_v2 else (None, parent, expected)
+        if result_id not in allowed_ids:
+            return "矩阵单元编号与结果条件不一致"
     return None
 
 

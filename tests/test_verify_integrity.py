@@ -97,6 +97,58 @@ def test_v2_cannot_omit_a_frozen_solver_parameter(tmp_path: Path):
     assert not verdict.supported
 
 
+def test_matrix_results_bind_conditions_and_cell_identity(tmp_path: Path):
+    matrix = {"protocol": "pfdenoise.main/1", "shape": "sphere", "n": 80,
+              "solvers": ["a", "b"], "dense_mult": 4,
+              "solver_kwargs": {"a": {"strength": 0.5}},
+              "noises": ["gaussian", "gaussian_hi"], "seeds": [7, 11]}
+    prereg = _write(tmp_path, "prereg.json", _prereg(matrix=matrix))
+    digest = __import__("hashlib").sha256(prereg.read_bytes()).hexdigest()
+    config = {"protocol": "pfdenoise.main/1", "shape": "sphere", "n": 80,
+              "solvers": ["a", "b"],
+              "dense_mult": 4, "solver_kwargs": {"a": {"strength": 0.5}},
+              "noise": "gaussian", "seed": 7}
+    doc = {"schema": "pfdenoise.fieldmate.results/2", "prereg_sha256": digest,
+           "created": "2026-01-02T00:00:00Z",
+           "experiment_id": "exp-pfdenoise-006/gaussian/seed-7",
+           "config": config, "rows": _rows()}
+    result = _write(tmp_path, "results.json", doc)
+    assert verify_file(prereg, result, strict=True).binding == "matched"
+
+    for key, bad in (("protocol", "legacy_oracle"), ("shape", "torus"),
+                     ("n", 81), ("solvers", ["a"]),
+                     ("dense_mult", 2), ("noise", "aniso"), ("seed", 9),
+                     ("seed", True), ("solver_kwargs", {"a": {"strength": 1.0}})):
+        changed = dict(config, **{key: bad})
+        result = _write(tmp_path, "results.json", {**doc, "config": changed})
+        verdict = verify_file(prereg, result, strict=True)
+        assert verdict.status == "binding_mismatch", key
+        assert not verdict.supported
+
+    wrong_id = {**doc, "experiment_id": "exp-pfdenoise-006/gaussian/seed-11"}
+    verdict = verify_file(prereg, _write(tmp_path, "results.json", wrong_id), strict=True)
+    assert verdict.status == "binding_mismatch"
+    missing = dict(config)
+    del missing["seed"]
+    verdict = verify_file(prereg, _write(tmp_path, "results.json", {**doc, "config": missing}),
+                          strict=True)
+    assert verdict.status == "binding_mismatch"
+    incomplete = _write(tmp_path, "incomplete.json", _prereg(matrix={"shape": "sphere"}))
+    bad_matrix = {**doc, "prereg_sha256": __import__("hashlib").sha256(
+        incomplete.read_bytes()).hexdigest()}
+    verdict = verify_file(incomplete, _write(tmp_path, "results.json", bad_matrix), strict=True)
+    assert verdict.status == "binding_mismatch"
+
+    legacy = {key: value for key, value in doc.items()
+              if key not in ("schema", "config")}
+    verdict = verify_file(prereg, _write(tmp_path, "results.json", legacy), strict=True)
+    assert verdict.binding == "matched"
+    legacy_parent = {**doc, "schema": "pfdenoise.fieldmate.results/1",
+                     "experiment_id": "exp-pfdenoise-006"}
+    verdict = verify_file(prereg, _write(tmp_path, "results.json", legacy_parent), strict=True)
+    assert verdict.binding == "matched"
+
+
 def test_bool_metric_is_not_a_number():
     rows = [{"solver": "a", "drift": True}, {"solver": "b", "drift": 0.2}]
     verdict = verify(_prereg(), rows, {})
