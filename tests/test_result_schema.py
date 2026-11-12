@@ -112,3 +112,54 @@ def test_schema_v2_uses_the_same_verdicts(tmp_path: Path):
     verdict = verify_file(prereg, results)
     assert verdict.hypotheses[0].verdict == "SUPPORTED"
     assert verdict.hypotheses[1].verdict == "INCONCLUSIVE"
+
+
+@pytest.mark.parametrize(
+    ("row_floor", "expected"), [(0.02, "SUPPORTED"), (0.2, "INCONCLUSIVE")]
+)
+def test_resolution_uses_the_compared_solvers(tmp_path: Path, row_floor, expected):
+    prereg = _write(tmp_path, "prereg.json", PREREG)
+    doc = _results(
+        res_floor=None, metric_units={"chamfer": "length", "res_floor": "length_half_voxel"},
+    )
+    doc["rows"][0]["res_floor"] = 0.25
+    doc["rows"][1]["res_floor"] = 0.5
+    doc["rows"][2]["res_floor"] = row_floor
+    results = _write(tmp_path, "results.json", doc)
+
+    assert verify_file(prereg, results).hypotheses[1].verdict == expected
+
+
+def test_unrelated_floor_cannot_supply_the_required_control(tmp_path: Path):
+    prereg = _write(tmp_path, "prereg.json", PREREG)
+    doc = _results(res_floor=0.02)
+    doc["rows"][1]["res_floor"] = 0.02
+    results = _write(tmp_path, "results.json", doc)
+
+    h2 = verify_file(prereg, results).hypotheses[1]
+    assert h2.verdict == "INCONCLUSIVE"
+    assert "当前比较" in h2.confound
+
+
+@pytest.mark.parametrize("floor", [-1, True, "invalid", float("nan"), float("inf"), 10**400])
+def test_invalid_floor_does_not_satisfy_the_control(tmp_path: Path, floor):
+    prereg = _write(tmp_path, "prereg.json", PREREG)
+    doc = _results(res_floor=0.0)
+    doc["rows"][2]["res_floor"] = floor
+    results = _write(tmp_path, "results.json", doc)
+
+    h2 = verify_file(prereg, results).hypotheses[1]
+    assert h2.verdict == "INCONCLUSIVE"
+    assert "有限非负数" in h2.confound
+
+
+@pytest.mark.parametrize(
+    "metric_units", [{"chamfer": "percent"}, {"chamfer": "length", "res_floor": "degree"}]
+)
+def test_resolution_requires_compatible_units(tmp_path: Path, metric_units):
+    prereg = _write(tmp_path, "prereg.json", PREREG)
+    results = _write(tmp_path, "results.json", _results(res_floor=0.02, metric_units=metric_units))
+
+    h2 = verify_file(prereg, results).hypotheses[1]
+    assert h2.verdict == "INCONCLUSIVE"
+    assert "单位" in h2.confound

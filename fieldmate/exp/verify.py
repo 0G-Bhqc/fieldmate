@@ -39,6 +39,11 @@ KNOWN_EXPECTED = frozenset({
     "pf_smaller", "pf_larger", "equal", "exists_counterexample",
 })
 _IDENTITY_SOLVERS = frozenset({"none", "identity", "no-op"})
+_LENGTH_UNITS = ("length", "point_to_cloud_length", "analytic_unsigned_length")
+_NON_LENGTH_METRICS = frozenset({
+    "normal_err", "radius_drift", "volume_drift", "cross_layer_rate",
+    "source_layer_cross_rate", "seconds",
+})
 # 矩阵单元是「父实验 / 噪声 / seed-整数」。父 id 相等才算同一预注册的子实验。
 _CELL_TAIL = re.compile(r"^[A-Za-z0-9_]+/seed-[0-9]+$")
 
@@ -198,6 +203,39 @@ def _identity_ready(grouped: dict[str, list[dict]], metric: str) -> bool:
     return False
 
 
+def _resolution_ratios(
+    metric: str, units: Any, rows: tuple[dict, dict], values: tuple[float, float],
+    shared_floor: Any,
+) -> tuple[list[float | None], str | None]:
+    if not isinstance(units, dict):
+        return [], "res_floor（metric_units 必须是指标到单位的映射）"
+    metric_unit = units.get(metric, "length")
+    floor_unit = units.get("res_floor", "length_half_voxel")
+    if (metric in _NON_LENGTH_METRICS or metric_unit not in _LENGTH_UNITS
+            or floor_unit not in (*_LENGTH_UNITS, "length_half_voxel")):
+        return [], f"res_floor（`{metric}` 与分辨率下限必须使用长度单位）"
+
+    floors = [row.get("res_floor") for row in rows]
+    if all(floor is None for floor in floors):
+        if shared_floor is None:
+            return [], "res_floor（当前比较没有可用的分辨率下限）"
+        floors = [shared_floor, shared_floor]
+
+    ratios: list[float | None] = []
+    for row, value, raw_floor in zip(rows, values, floors, strict=True):
+        if raw_floor is None:
+            ratios.append(None)
+            continue
+        try:
+            floor = _as_number(raw_floor)
+        except (TypeError, ValueError, OverflowError):
+            floor = math.nan
+        if not math.isfinite(floor) or floor < 0:
+            return [], f"res_floor（`{row['solver']}` 的分辨率下限必须为有限非负数）"
+        ratios.append(abs(value) / floor if floor > 0 else None)
+    return ratios, None
+
+
 def _norm_sha256(value: str) -> str:
     text = value.strip().lower()
     if text.startswith("sha256:"):
@@ -240,7 +278,8 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
     """把结果对回预注册。
 
     results: [{solver, chamfer, radius_drift, res_floor, ...}, ...]
-    meta:    {created: ISO 时间, res_floor: float, noise: str, ...}
+    meta:    {created: ISO 时间, res_floor: float, noise: str, metric_units: dict, ...}
+    行内 res_floor 优先。顶层 res_floor 兼容只记录一个下限的旧结果。
     """
     d = prereg.to_dict() if isinstance(prereg, Prereg) else prereg
     meta = meta or {}
@@ -279,12 +318,11 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
         return v
 
     grouped = _index_rows(results)
-    res_floor = meta.get("res_floor")
-    if res_floor is None:
-        for r in results:
-            if isinstance(r, dict) and r.get("res_floor") is not None:
-                res_floor = r["res_floor"]
-                break
+    # pfdenoise 顶层字段也可能是行内下限的汇总，不能用于其他求解器。
+    has_row_floors = any(
+        isinstance(row, dict) and row.get("res_floor") is not None for row in results
+    )
+    shared_floor = None if has_row_floors else meta.get("res_floor")
 
     noise_declared = bool(meta.get("noise") or meta.get("noise_model"))
 
@@ -381,32 +419,24 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
             hv.observed += f"　（按绝对值比较：{ca:.6g} vs {cb:.6g}）"
         ok = _cmp(ca, cb, h.get("expected", ""))
 
-        # 混淆因素闸门：即使方向成立，若误差量级被分辨率支配，也只能算 INCONCLUSIVE
-        # 注意 res_floor 用 is not None 判断：0.0 是合法的「无量化下限」退化值，
-        # 真值判断会把它当成「没提供」而绕过闸门。
-        # res_floor 是长度（h/2）。只在假设自己要求这个对照时才拿来比，
-        # 避免把百分比半径漂移或角度误差除以一个长度。
-        floor_blocked = False
+        floor_confound = ""
         floor_ratio = None
-        wants_floor = "res_floor" in (h.get("support_required") or [])
-        if wants_floor and res_floor is not None and res_floor > 0:
-            denom = max(abs(ca), abs(cb))
-            if denom:
-                floor_ratio = denom / res_floor
         missing_guards = []
         for req in (h.get("support_required") or []):
-            if req == "res_floor" and res_floor is not None and res_floor > 0:
+            if req == "res_floor":
+                ratios, problem = _resolution_ratios(
+                    metric, meta.get("metric_units", {}), (ra, rb), (a, b), shared_floor,
+                )
+                if problem:
+                    missing_guards.append(problem)
+                    continue
+                floor_ratio = max((ratio for ratio in ratios if ratio is not None), default=None)
                 if floor_ratio is not None and floor_ratio <= 1.5:
-                    floor_blocked = True
-                    hv.confound = (f"res_floor={res_floor:.4g}，两侧误差都在其 1.5 倍以内"
-                                   f"（比值 {floor_ratio:.2f}），差异小于分辨率噪声")
-                elif use_abs and abs(a) <= 1.5 * res_floor:
-                    floor_blocked = True
-                    hv.confound = f"res_floor={res_floor:.4g}，本方法误差 {a:.4g} 已在其量级内"
-            elif req == "res_floor" and res_floor is None:
-                # 提供了 0.0 视为「显式声明无量化下限」，对照算在场、只是不阻断
-                missing_guards.append(
-                    "res_floor（结果未提供该字段，无法排除「分辨率不足」混淆）")
+                    floor_confound = (f"有正 res_floor 的求解器误差均在各自下限的 1.5 倍以内"
+                                      f"（最大比值 {floor_ratio:.2f}）")
+                elif use_abs and ratios[0] is not None and ratios[0] <= 1.5:
+                    floor_confound = (f"`{pair[0]}` 的误差在自身 res_floor 的 1.5 倍以内"
+                                      f"（比值 {ratios[0]:.2f}）")
             elif req == "identity_baseline" and not _identity_ready(grouped, metric):
                 missing_guards.append(
                     "identity_baseline（恒等基线缺失、重复、运行失败，"
@@ -415,8 +445,9 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
                 missing_guards.append(
                     "noise_model（结果未声明噪声模型，结论无法判断可迁移性）")
 
-        if floor_blocked:
+        if floor_confound:
             hv.verdict = "INCONCLUSIVE"
+            hv.confound = floor_confound
             hv.reason = (f"预注册方向{'成立' if ok else '不成立'}，但结论被分辨率下限支配："
                          f"{hv.confound}。当前实验**无法区分**「方法更差」与「设置不足」。")
             hv.recommended_action = (
@@ -438,14 +469,13 @@ def verify(prereg: Prereg | dict[str, Any], results: list[dict[str, Any]],
             hv.verdict = "SUPPORTED"
             hv.reason = "预注册方向成立，且无已知混淆因素解释"
             if floor_ratio is not None:
-                hv.reason += f"；误差为 res_floor 的 {floor_ratio:.1f} 倍，在可分辨范围内"
+                hv.reason += f"；误差与各自 res_floor 的最大比值为 {floor_ratio:.1f}"
             hv.recommended_action = "保留为支持性证据；同时报告效应量，别只报方向"
         else:
             hv.verdict = "REFUTED"
             hv.reason = "预注册方向不成立，且无已知混淆因素可解释"
             if floor_ratio is not None:
-                hv.reason += (f"；误差为 res_floor 的 {floor_ratio:.1f} 倍，"
-                              f"差异不是分辨率噪声")
+                hv.reason += f"；误差与各自 res_floor 的最大比值为 {floor_ratio:.1f}"
             hv.recommended_action = ("**如实写入论文的负结果。** "
                                      "先检查实现是否有缺陷（对照缺陷库 D-REP-*），"
                                      "确认无误后再下结论；不要改指标或换基线。")
@@ -575,7 +605,7 @@ def verify_file(prereg_path: str | Path, results_path: str | Path,
     rows = res["rows"] if isinstance(res, dict) and "rows" in res else res
     m = dict(meta or {})
     if isinstance(res, dict):
-        for k in ("res_floor", "noise", "created", "solver", "solvers"):
+        for k in ("res_floor", "noise", "created", "solver", "solvers", "metric_units"):
             if k in res:
                 m.setdefault(k, res[k])
         if "counterexamples" in res:
