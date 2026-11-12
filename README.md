@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python: 3.9+](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Core Dependencies: None](https://img.shields.io/badge/Core%20Dependencies-None%20(stdlib)-brightgreen.svg)](pyproject.toml)
-[![Tests: 200 Passed](https://img.shields.io/badge/Tests-200%20Passed-success.svg)](tests/)
+[![Local tests: 223 passed](https://img.shields.io/badge/Local%20tests-223%20passed-success.svg)](#-性能与精度体检)
 [![Harness Ready](https://img.shields.io/badge/Harness-Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20Cursor-purple.svg)](#-一键挂载到主流-agent-harness)
 
 **“不只总结论文，更拦截代码里的物理硬伤；不靠直觉改指标，让每一个科研主张真实可证伪。”**
@@ -357,8 +357,10 @@ FieldMate 绝非空想设计，其每一个规则都凝结了真实课题组的�
 
 ## 🛠️ 性能与精度体检
 
+2026-11-12 使用本地 Python 3.12 运行测试，223 项通过、1 项跳过。该结果记录当次环境和工作树的测试情况。
+
 ```bash
-# 运行完整单元测试集 (191 个测例)
+# 运行完整单元测试集
 pytest
 
 # 运行规则体检（基于人工标注 gold set 测量精确率与召回率）
