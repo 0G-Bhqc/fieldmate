@@ -358,12 +358,19 @@ def load_manifest(path: str | Path, cache: Path | None = None,
     if not p.exists():
         raise FileNotFoundError(f"manifest 不存在：{p}")
     mf = json.loads(p.read_text(encoding="utf-8"))
-    entries = mf.get("papers") or []
+    if not isinstance(mf, dict):
+        raise ValueError("manifest 顶层必须是 JSON 对象")
+    raw_entries = mf.get("papers")
+    if raw_entries is not None and not isinstance(raw_entries, list):
+        raise ValueError("manifest 的 papers 必须是数组")
+    entries = raw_entries or []
     cache = cache if cache is not None else _resolve_cache_dir(mf.get("cache_dir"), p)
 
     papers: list[Paper] = []
     n_ft = n_stale = n_none = 0
-    for e in entries:
+    for index, e in enumerate(entries, 1):
+        if not isinstance(e, dict):
+            raise ValueError(f"manifest 的 papers 第 {index} 项必须是 JSON 对象")
         aid = str(e.get("id", "")).strip()
         if not aid:
             continue

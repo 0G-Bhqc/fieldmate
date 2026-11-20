@@ -202,6 +202,22 @@ def test_load_manifest_missing_file_raises_loudly(tmp_path):
         load_manifest(tmp_path / "nope.json", cache=tmp_path)
 
 
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ([], "顶层必须是 JSON 对象"),
+        ({"papers": {"id": "2501.00001"}}, "papers 必须是数组"),
+        ({"papers": ["2501.00001"]}, "第 1 项必须是 JSON 对象"),
+    ],
+)
+def test_load_manifest_rejects_malformed_container_shapes(tmp_path, payload, message):
+    """Malformed JSON containers must fail clearly before entry access."""
+    manifest = tmp_path / "malformed.json"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_manifest(manifest, cache=tmp_path / "cache")
+
+
 def test_load_manifest_skips_blank_ids(tmp_path):
     mf = _manifest(tmp_path, [{"id": ""}, {"id": "   "}, {"id": "2501.00004"}])
     papers, _ = load_manifest(mf, cache=tmp_path / "cache")
