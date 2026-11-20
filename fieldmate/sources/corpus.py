@@ -221,7 +221,8 @@ def harvest(out: str | Path | None = None, per_query: int = 10,
             print(f"[{q.get('label', '')[:34]:<34}] 抓取 {r.fetched:>3} "
                   f"→ 收 {len(r.accepted):>3} / 拒 {len(r.rejected):>3}")
 
-    stat = {"downloaded": 0, "cached": 0, "parsed": 0, "failed": 0}
+    stat = {"downloaded": 0, "cached": 0, "parsed": 0,
+            "failed": 0, "throttled": 0}
     if do_download and papers:
         if verbose:
             print(f"\n下载 {len(papers)} 篇全文（缓存 {cache_dir}）…")
@@ -229,7 +230,8 @@ def harvest(out: str | Path | None = None, per_query: int = 10,
         stat = {k: st[k] for k in stat}
         if verbose:
             print(f"  下载={st['downloaded']} 缓存命中={st['cached']} "
-                  f"解析成功={st['parsed']} 失败={st['failed']}")
+                  f"解析成功={st['parsed']} 失败={st['failed']} "
+                  f"限流={st['throttled']}")
 
     manifest = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

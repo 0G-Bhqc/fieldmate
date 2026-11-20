@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from .arxiv import BULK_INTERVAL, Paper, RateLimiter, backoff_seconds
+from .arxiv import BULK_INTERVAL, Paper, RateLimiter, backoff_seconds, is_throttle
 from .local import parse_pdf, parse_pdf_cached
 
 PDF_TMPL = "https://arxiv.org/pdf/{id}"
@@ -187,7 +187,11 @@ def _download(url: str, dest: Path, limiter: RateLimiter,
             last = f"IncompleteRead(partial={len(part_)}B，已留存待重下)"
         except (urllib.error.URLError, urllib.error.HTTPError,
                 TimeoutError, OSError) as e:
-            last = f"{type(e).__name__}: {e}"
+            # Preserve the throttle distinction for ``attach_fulltext``.
+            # Without a marker, a final 429/503 was counted as an ordinary
+            # failed download even though the caller should retry later.
+            prefix = "throttled: " if is_throttle(e) else ""
+            last = f"{prefix}{type(e).__name__}: {e}"
             if attempt + 1 < retries:
                 time.sleep(backoff_seconds(e, attempt))
     return False, last
@@ -253,7 +257,10 @@ def attach_fulltext(papers: list[Paper], cache: Path | None = None,
                 urls.insert(0, p.pdf_url)
             ok, err = _download_any(urls, dest, limiter)
             if not ok:
-                stat["throttled"] += 1
+                if err.startswith("throttled: "):
+                    stat["throttled"] += 1
+                else:
+                    stat["failed"] += 1
                 if verbose:
                     print(f"  [pdf {i}/{len(papers)}] 未取得 {p.id}: {err}")
                 continue

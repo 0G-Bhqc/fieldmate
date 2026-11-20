@@ -145,7 +145,8 @@ def _maybe_fulltext(papers, args, query_desc: str) -> dict | None:
     st = attach_fulltext(papers, cache=cache, verbose=True)
     fp = corpus_fingerprint(papers)
     print(f"[fulltext] 下载={st['downloaded']} 命中缓存={st['cached']} "
-          f"解析成功={st['parsed']} 失败={st['failed']} 无PDF={st['no_pdf']}", file=sys.stderr)
+          f"解析成功={st['parsed']} 失败={st['failed']} 限流={st['throttled']} "
+          f"无PDF={st['no_pdf']}", file=sys.stderr)
     print(f"[fulltext] 语料指纹 {fp}", file=sys.stderr)
     if st["parsed"] < 0.5 * max(len(papers), 1):
         print("[fulltext] ⚠ 半数以上论文未取到全文；"
