@@ -101,6 +101,34 @@ def test_validate_scale_500_hypotheses():
     assert problems == [] or isinstance(problems, list)
 
 
+@pytest.mark.parametrize(
+    "payload, expected",
+    [
+        (None, "顶层必须是 JSON 对象"),
+        ({"hypotheses": {"id": "H1"}}, "`hypotheses` 必须是数组"),
+        ({"hypotheses": ["not-an-object"]}, "假设 #1 必须是对象"),
+    ],
+)
+def test_validate_malformed_structure_returns_readable_problems(payload, expected):
+    """CLI 边界上的结构垃圾应变成校验问题，而不是 AttributeError。"""
+    from fieldmate.exp.prereg import validate
+
+    problems = validate(payload)
+    assert any(expected in problem for problem in problems), problems
+
+
+def test_validate_malformed_nested_types_does_not_crash():
+    from fieldmate.exp.prereg import validate
+
+    d = _prereg()
+    d["created"] = 123
+    d["claim"] = {"text": "误差"}
+    d["hypotheses"][0]["support_required"] = 42
+    problems = validate(d)
+    assert any("ISO8601" in problem for problem in problems)
+    assert any("support_required" in problem for problem in problems)
+
+
 def test_verify_file_malformed_json_fails_loud():
     """坏 JSON 必须显式抛错（静默吞掉才是灾难）。"""
     import os
