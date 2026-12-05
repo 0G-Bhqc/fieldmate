@@ -1,0 +1,33 @@
+{
+  "id": "exp-pfdenoise-017",
+  "created": "2026-11-09T14:23:30Z",
+  "status": "registered",
+  "claim": "确认种子 17 的平面上，固定二次拟合在逐点独立的各向异性噪声下，解析距离低于不做处理。方向沿用高斯平面 013，不把 014 的球面数字写进阈值。",
+  "mechanism": "一次 48 近邻二次拟合，k=48、alpha=1。稳定性筛选不进入求解器。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(fixed_quadric) < p2s(none)",
+      "metric": "p2s",
+      "compare": "fixed_quadric vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(fixed_quadric) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "014 到 016 已经跑完。本文件在那之后登记，假设方向不根据那三格的数值调整",
+    "没有把固定平面拟合放进比较，所以不能说明二次拟合是否弱于平面拟合"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape plane -n 2000 --noise aniso_indep --seed 17 --solvers none fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-017_plane_aniso_indep.json --json experiments/exp-pfdenoise-017/results.json",
+    "shape": "plane",
+    "n": 2000,
+    "noise": "aniso_indep",
+    "seed": 17,
+    "solvers": ["none", "fixed_quadric"],
+    "dense_mult": 4,
+    "solver_kwargs": {}
+  }
+}

@@ -174,17 +174,30 @@ def validate(d: dict[str, Any], results: dict[str, Any] | None = None) -> list[s
     """校验预注册是否合格。返回问题列表（空 = 合格）。results 可选：给了就连对照一起查。"""
     problems: list[str] = []
 
+    # ``prereg`` 是 CLI 的 JSON 边界。校验器的职责是把坏输入变成可读的问题，
+    # 而不是在 ``d.get`` 或 ``h.get`` 处抛 AttributeError，让用户只能看到 traceback。
+    if not isinstance(d, dict):
+        return [f"预注册顶层必须是 JSON 对象，收到 {type(d).__name__}"]
+
     for k in REQUIRED_TOP:
         if not d.get(k):
             problems.append(f"缺少必填字段 `{k}`")
-    if d.get("created") and not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", d["created"]):
+    if d.get("created") and (
+            not isinstance(d["created"], str)
+            or not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", d["created"])):
         problems.append("`created` 必须是 ISO8601 UTC（如 2026-10-02T16:00:00Z），"
                         "它是「先注册后执行」的唯一时间证据")
 
-    hs = d.get("hypotheses") or []
+    raw_hs = d.get("hypotheses")
+    if raw_hs is not None and not isinstance(raw_hs, list):
+        problems.append("`hypotheses` 必须是数组")
+    hs = raw_hs if isinstance(raw_hs, list) else []
     if not hs:
         problems.append("没有任何假设 —— 没有假设就没有可证伪的主张")
     for i, h in enumerate(hs, 1):
+        if not isinstance(h, dict):
+            problems.append(f"假设 #{i} 必须是对象，收到 {type(h).__name__}")
+            continue
         tag = h.get("id") or f"#{i}"
         for k in ("statement", "metric", "expected", "falsification"):
             if not h.get(k):
@@ -195,17 +208,28 @@ def validate(d: dict[str, Any], results: dict[str, Any] | None = None) -> list[s
                 f"假设 {tag} 的 `falsification` 没有明确的认输措辞"
                 f"（需包含 {'/'.join(SUPPORT_TOKENS)} 之一）—— "
                 f"「验证一下 X」不是可证伪主张")
-        if h.get("expected") not in ("pf_smaller", "pf_larger", "equal",
-                                     "exists_counterexample"):
-            problems.append(f"假设 {tag} 的 `expected` 取值非法：{h.get('expected')}")
-        for req in (h.get("support_required") or []):
+        expected = h.get("expected")
+        if not isinstance(expected, str) or expected not in (
+                "pf_smaller", "pf_larger", "equal", "exists_counterexample"):
+            problems.append(
+                f"假设 {tag} 的 `expected` 必须是字符串比较符，"
+                f"收到 {type(expected).__name__}：{expected!r}")
+        required = h.get("support_required") or []
+        if not isinstance(required, list):
+            problems.append(f"假设 {tag} 的 `support_required` 必须是数组")
+            required = []
+        for req in required:
             if req not in CONFOUND_GUARDS:
                 problems.append(f"假设 {tag} 引用了未知对照项 `{req}`")
 
     # 主张里出现「精度/误差/更好」却没有要求 res_floor —— 典型的漏项
-    txt = d.get("claim", "") + " ".join(h.get("statement", "") for h in hs)
+    valid_hs = [h for h in hs if isinstance(h, dict)]
+    claim = d.get("claim", "")
+    txt = (claim if isinstance(claim, str) else str(claim)) + " " + \
+        " ".join(str(h.get("statement", "")) for h in valid_hs)
     if re.search(r"(精度|误差|chamfer|cd|优于|更好|更准)", txt, re.I):
-        need_res = any("res_floor" in (h.get("support_required") or []) for h in hs)
+        need_res = any("res_floor" in (h.get("support_required") or [])
+                       for h in valid_hs if isinstance(h.get("support_required") or [], list))
         if not need_res:
             problems.append(
                 "主张涉及方法精度比较，但没有任何假设要求 `res_floor` 对照。"

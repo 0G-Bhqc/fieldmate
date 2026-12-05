@@ -6,16 +6,32 @@
 **The Physics Guardrail & Falsifiable Research Copilot for Phase-Field and Geometry Processing**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python: 3.9+](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](https://www.python.org/)
+[![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Core Dependencies: None](https://img.shields.io/badge/Core%20Dependencies-None%20(stdlib)-brightgreen.svg)](pyproject.toml)
-[![Tests: 200 Passed](https://img.shields.io/badge/Tests-200%20Passed-success.svg)](tests/)
+[![Local tests: 243 passed](https://img.shields.io/badge/Local%20tests-243%20passed-success.svg)](#-性能与精度体检)
 [![Harness Ready](https://img.shields.io/badge/Harness-Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20Cursor-purple.svg)](#-一键挂载到主流-agent-harness)
 
-**“不只总结论文，更拦截代码里的物理硬伤；不靠直觉改指标，让每一个科研主张真实可证伪。”**
+为相场与几何处理研究提供文献比对、缺陷规则、实验预注册和结果核验。
 
-[痛点直击](#-为什么需要-fieldmate) • [60 秒极速上手](#-60-秒极速上手) • [核心技术支柱](#-核心技术支柱) • [突破点与实验设计](#支柱--学术突破点逆向挖掘与假设驱动实验设计器-breakthrough--design) • [综合学术体检与反思自愈](#支柱--论文综合体检与实验负结果物理反思-diagnose--reflect) • [Agent Harness 挂载](#-一键挂载到主流-agent-harness) • [设计契约](#-面向-harness-的工业级集成契约-h1h6)
+[快速开始](#-60-秒极速上手) · [核心功能](#-核心功能) · [Agent 接入](#-一键挂载到主流-agent-harness) · [测试](#-性能与精度体检) · [引用](#-引用)
+
+> **AI4S 工具族**：本项目属于一条「确定性核验」主线 ——
+> [ThermoLit-Surveyor](https://github.com/0G-Bhqc/ThermoLit-Surveyor)（科研闭环 Agent）·
+> [ResidueTrace](https://github.com/0G-Bhqc/ResidueTrace)（科学数据证据审计）·
+> [pfdenoise](https://github.com/0G-Bhqc/pfdenoise)（物理先验去噪基准）·
+> fieldmate（Agent 物理护栏）
 
 </div>
+
+```mermaid
+flowchart LR
+    A[文献与研究问题] --> B[比对与缺陷检查]
+    B --> C[实验设计与预注册]
+    C --> D[外部实验]
+    D --> E[对照协议核验结果]
+```
+
+本地 `doctor` 检查可发现 19 条缺陷记录，其中 16 条有可执行规则。实验结论取决于输入数据与预注册协议。
 
 ---
 
@@ -51,6 +67,10 @@
 ### 1. 安装 (开箱即用)
 
 ```bash
+# 克隆仓库并进入项目目录
+git clone https://github.com/0G-Bhqc/fieldmate.git
+cd fieldmate
+
 # 推荐：安装核心与 PDF 全文抽取后端
 pip install -e ".[pdf]"
 
@@ -86,7 +106,7 @@ python -m fieldmate verify --prereg examples/prereg_exp-pfdenoise-002_conserved.
 
 ---
 
-## 🧩 五大核心支柱
+## 🧩 核心功能
 
 ```mermaid
 flowchart TD
@@ -357,8 +377,12 @@ FieldMate 绝非空想设计，其每一个规则都凝结了真实课题组的�
 
 ## 🛠️ 性能与精度体检
 
+2026-11-12 使用本地 Python 3.12 运行测试，223 项通过、1 项跳过。该结果记录当次环境和工作树的测试情况。
+
+2026-12-05 使用本地 Python 3.12（Windows，任务目录新建 venv，仅 pytest + ruff）运行 `pytest -q -p no:cacheprovider`：243 项通过、1 项跳过；`ruff check .` 全部通过。徽章同步更新为 243 passed。
+
 ```bash
-# 运行完整单元测试集 (191 个测例)
+# 运行完整单元测试集
 pytest
 
 # 运行规则体检（基于人工标注 gold set 测量精确率与召回率）

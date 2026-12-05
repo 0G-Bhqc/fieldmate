@@ -1,0 +1,50 @@
+{
+  "id": "exp-pfdenoise-008",
+  "created": "2026-11-09T12:00:00Z",
+  "status": "registered",
+  "claim": "把 007 的同一份球面输入绑到预注册。这不是新的独立样本：007 已经看过这些数。008 只检查绑定、解析距离和同输入对照。",
+  "mechanism": "主协议只把带噪坐标交给求解器。plane 沿估计法向走一步。xyz_bilateral 是库内双边滤波，不是 CGAL 或 IPOL。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(plane) < p2s(none)",
+      "metric": "p2s",
+      "compare": "plane vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(plane) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H2",
+      "statement": "p2s(xyz_bilateral) < p2s(none)",
+      "metric": "p2s",
+      "compare": "xyz_bilateral vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(xyz_bilateral) >= p2s(none)，H2 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    },
+    {
+      "id": "H3",
+      "statement": "chamfer(xyz_bilateral) < chamfer(none)",
+      "metric": "chamfer",
+      "compare": "xyz_bilateral vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 chamfer(xyz_bilateral) >= chamfer(none)，H3 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "007 已经使用同一形状、点数、噪声和种子",
+    "xyz_bilateral 不是外部程序",
+    "p2s 是无符号解析距离，Chamfer 是点到点"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape sphere -n 2000 --noise gaussian --seed 7 --solvers none plane xyz_bilateral --prereg ../fieldmate/examples/prereg_exp-pfdenoise-008_protocol.json --json experiments/exp-pfdenoise-008/results.json",
+    "shape": "sphere",
+    "n": 2000,
+    "noise": "gaussian",
+    "seed": 7,
+    "solvers": ["none", "plane", "xyz_bilateral"]
+  }
+}

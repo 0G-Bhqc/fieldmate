@@ -24,6 +24,7 @@ import pytest
 from fieldmate.sources.arxiv import (
     BULK_INTERVAL,
     MIN_INTERVAL,
+    Paper,
     RateLimiter,
     backoff_seconds,
     is_throttle,
@@ -34,6 +35,7 @@ from fieldmate.sources.fulltext import (
     _earlier_versions,
     _looks_complete_pdf,
     _pdf_path,
+    attach_fulltext,
     load_manifest,
 )
 
@@ -198,6 +200,22 @@ def test_load_manifest_missing_file_raises_loudly(tmp_path):
     """manifest 不存在必须显式报错，不能静默返回空语料。"""
     with pytest.raises(FileNotFoundError):
         load_manifest(tmp_path / "nope.json", cache=tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ([], "顶层必须是 JSON 对象"),
+        ({"papers": {"id": "2501.00001"}}, "papers 必须是数组"),
+        ({"papers": ["2501.00001"]}, "第 1 项必须是 JSON 对象"),
+    ],
+)
+def test_load_manifest_rejects_malformed_container_shapes(tmp_path, payload, message):
+    """Malformed JSON containers must fail clearly before entry access."""
+    manifest = tmp_path / "malformed.json"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_manifest(manifest, cache=tmp_path / "cache")
 
 
 def test_load_manifest_skips_blank_ids(tmp_path):
@@ -475,6 +493,40 @@ def test_complete_response_is_written_and_part_cleared(tmp_path, monkeypatch):
     assert ok is True
     assert dest.exists() and dest.stat().st_size > 5000
     assert not dest.with_suffix(".pdf.part").exists(), "成功后不该留下 .part"
+
+
+def test_download_marks_throttle_errors_for_callers(tmp_path, monkeypatch):
+    """429/503 failures must remain distinguishable from ordinary download errors."""
+    dest = tmp_path / "throttled.pdf"
+
+    def _throttle(*a, **k):
+        raise urllib.error.HTTPError("https://example/x", 429, "too many", {}, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", _throttle)
+    ok, err = _download("https://example/x", dest, RateLimiter(0), retries=1)
+
+    assert ok is False
+    assert err.startswith("throttled: ")
+    assert "429" in err
+
+
+def test_attach_fulltext_separates_throttled_and_failed_downloads(tmp_path, monkeypatch):
+    """Harvest statistics must not turn permanent failures into rate-limit claims."""
+    import fieldmate.sources.fulltext as ft
+
+    papers = [Paper(id="2501.00009", title="t", abstract=""),
+              Paper(id="2501.00010", title="t", abstract="")]
+
+    def _download_any(urls, dest, limiter):
+        if dest.stem.endswith("00009"):
+            return False, "throttled: HTTPError: HTTP Error 429"
+        return False, "HTTPError: HTTP Error 404"
+
+    monkeypatch.setattr(ft, "_download_any", _download_any)
+    stat = attach_fulltext(papers, cache=tmp_path, limiter=RateLimiter(0), verbose=False)
+
+    assert stat["throttled"] == 1
+    assert stat["failed"] == 1
 
 
 # ---------------------------------------------------- 版本回退

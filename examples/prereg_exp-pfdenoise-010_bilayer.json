@@ -1,0 +1,32 @@
+{
+  "id": "exp-pfdenoise-010",
+  "created": "2026-11-09T12:20:00Z",
+  "status": "registered",
+  "claim": "把球面开发选定的 IPOL 半径用到薄双层上，跨层率与不做处理相同。参数不再为双层重选。",
+  "mechanism": "跨层率是输出点落在来源层对面的比例。来源层由带噪输入的最近邻继承，因为外部程序会重排点序。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "cross_layer_rate(ipol_bilateral) = cross_layer_rate(none)",
+      "metric": "cross_layer_rate",
+      "compare": "ipol_bilateral vs none",
+      "expected": "equal",
+      "falsification": "若两者跨层率不相等，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "半径沿用球面种子 0 的选择，没有在双层上重选",
+    "最近邻继承在大位移下会配错来源点"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape bilayer -n 2000 --noise gaussian --seed 7 --solvers none ipol_bilateral --prereg ../fieldmate/examples/prereg_exp-pfdenoise-010_bilayer.json --json experiments/exp-pfdenoise-010/results.json",
+    "shape": "bilayer",
+    "n": 2000,
+    "noise": "gaussian",
+    "seed": 7,
+    "solvers": ["none", "ipol_bilateral"],
+    "ipol": {"radius": 0.2, "normal_radius": 0.2, "iterations": 1, "oriented": false}
+  }
+}

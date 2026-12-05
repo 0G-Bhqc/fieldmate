@@ -1,0 +1,33 @@
+{
+  "id": "exp-pfdenoise-016",
+  "created": "2026-11-09T14:20:00Z",
+  "status": "registered",
+  "claim": "确认种子 17 的球面上，只把一侧采样变稀、不移动坐标时，不做处理的解析距离低于固定二次拟合。这条假设划的是采样边界，不是去噪收益。",
+  "mechanism": "density_jump 保留 x 低于中位数的全部点，并在另一侧丢弃一半。留下的点仍在解析球面上。固定二次拟合使用与 011 相同的 k 和 alpha。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(none) < p2s(fixed_quadric)",
+      "metric": "p2s",
+      "compare": "none vs fixed_quadric",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(none) >= p2s(fixed_quadric)，H1 被推翻。那表示密度突变本身没有让固定二次拟合离开曲面。",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "丢弃比例 0.5 是模型默认值，没有按结果调整",
+    "输出点数少于输入点数，不报告按下标计算的来源层距离"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape sphere -n 2000 --noise density_jump --seed 17 --solvers none fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-016_density_jump.json --json experiments/exp-pfdenoise-016/results.json",
+    "shape": "sphere",
+    "n": 2000,
+    "noise": "density_jump",
+    "seed": 17,
+    "solvers": ["none", "fixed_quadric"],
+    "dense_mult": 4,
+    "solver_kwargs": {}
+  }
+}

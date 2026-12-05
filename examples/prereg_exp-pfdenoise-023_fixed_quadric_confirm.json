@@ -1,0 +1,66 @@
+{
+  "id": "exp-pfdenoise-023",
+  "created": "2026-11-09T14:36:00Z",
+  "status": "registered",
+  "claim": "固定二次拟合的独立确认只主张平滑单层曲面。平面相对平面拟合的退化，以及薄双层按下标计的跨层率，都是验收护栏。任一护栏不通过，就不能写成确认通过。",
+  "candidate": {
+    "solver": "fixed_quadric",
+    "model": "quadric",
+    "k": 48,
+    "alpha": 1.0,
+    "strength": 1.0,
+    "q_max": null,
+    "gate": false
+  },
+  "development_shapes": ["sphere", "torus", "plane", "bilayer", "superquadric", "bumpy"],
+  "development_seeds": [0, 1, 2, 7, 17, 101, 202, 303, 707, 808, 909],
+  "primary": {
+    "population": "smooth_single_layer",
+    "metric": "p2s",
+    "baseline": "none",
+    "improvement": "1 - p2s(fixed_quadric) / p2s(none)",
+    "aggregate": "median_over_objects",
+    "bootstrap": {
+      "unit": "object",
+      "draws": 5000,
+      "seed": 23,
+      "lower_percentile": 2.5
+    },
+    "pass": {
+      "median_improvement_min": 0.05,
+      "lower_bound_gt": 0.0
+    },
+    "noises": ["gaussian", "gaussian_hi"],
+    "n": [2000, 10000],
+    "seeds": [4001, 4003, 4007],
+    "min_objects": 20,
+    "objects": [],
+    "mesh_distance_verified": false
+  },
+  "guardrails": {
+    "plane_degradation": {
+      "shape": "plane",
+      "metric": "p2s",
+      "versus_plane_fit": "(p2s(fixed_quadric) - p2s(fixed_plane)) / p2s(fixed_plane)",
+      "versus_input": "(p2s(fixed_quadric) - p2s(none)) / p2s(none)",
+      "max_mean_relative": 0.02,
+      "noises": ["gaussian", "gaussian_hi"],
+      "n": [2000, 10000],
+      "seeds": [1009, 1013, 1021],
+      "solvers": ["none", "fixed_plane", "fixed_quadric"]
+    },
+    "bilayer_cross": {
+      "shape": "bilayer",
+      "metric": "source_layer_cross_rate",
+      "comparison": "source_layer_cross_rate(fixed_quadric) - source_layer_cross_rate(none)",
+      "max_mean_increase": 0.02,
+      "noises": ["gaussian", "gaussian_hi"],
+      "n": [2000, 10000],
+      "seeds": [1009, 1013, 1021],
+      "solvers": ["none", "fixed_quadric"]
+    }
+  },
+  "acceptance": "primary、plane_degradation、bilayer_cross 必须同时通过。只通过平滑单层主主张时，记录仍停在实验候选。",
+  "threshold_basis": "5% 和区间下界沿用方案第 6.1 节的初始判据。2% 沿用同一节的相对退化上限，用来限制平面退化和跨层率增幅。这两个数不按 013 的平面差距或 019、022 的跨层率放宽。",
+  "execution": "对象名单为空，且网格点到三角形距离尚未验证。确认命令拒绝采样，也不写结果。"
+}

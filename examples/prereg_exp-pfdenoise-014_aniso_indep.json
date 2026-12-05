@@ -1,0 +1,33 @@
+{
+  "id": "exp-pfdenoise-014",
+  "created": "2026-11-09T14:20:00Z",
+  "status": "registered",
+  "claim": "确认种子 17 的球面上，固定二次拟合在逐点独立的各向异性噪声下，解析距离低于不做处理。种子 17 没有参与 k、alpha 或筛选阈值的选择。这不是独立网格确认。",
+  "mechanism": "一次 48 近邻二次拟合，k=48、alpha=1 仍是形状种子 0 上的冻结值。稳定性筛选不进入求解器。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(fixed_quadric) < p2s(none)",
+      "metric": "p2s",
+      "compare": "fixed_quadric vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(fixed_quadric) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "几何仍是开发用的单位球，不是新的网格对象",
+    "aniso_indep 的法向标准差 0.02、切向标准差 0.01 是噪声模型的默认值，没有在这张预注册上重选"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape sphere -n 2000 --noise aniso_indep --seed 17 --solvers none fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-014_aniso_indep.json --json experiments/exp-pfdenoise-014/results.json",
+    "shape": "sphere",
+    "n": 2000,
+    "noise": "aniso_indep",
+    "seed": 17,
+    "solvers": ["none", "fixed_quadric"],
+    "dense_mult": 4,
+    "solver_kwargs": {}
+  }
+}

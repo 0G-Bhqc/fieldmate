@@ -1,0 +1,31 @@
+{
+  "id": "exp-pfdenoise-011",
+  "created": "2026-11-09T12:40:00Z",
+  "status": "registered",
+  "claim": "确认种子 7 的球面上，固定二次拟合的解析距离低于不做处理。k=48、alpha=1 来自形状种子 0，种子 7 不参与选参。",
+  "mechanism": "一次 48 近邻二次拟合，位移先限到局部尺度再乘强度。平面拟合用同一近邻和限幅，只作对照，不设方向假设。",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "p2s(fixed_quadric) < p2s(none)",
+      "metric": "p2s",
+      "compare": "fixed_quadric vs none",
+      "expected": "pf_smaller",
+      "falsification": "若 p2s(fixed_quadric) >= p2s(none)，H1 被推翻",
+      "support_required": ["identity_baseline", "noise_model"]
+    }
+  ],
+  "confounds": [
+    "k 与 alpha 在形状种子 0 上选定",
+    "alpha 的三个候选在开发输入上没有改变结果"
+  ],
+  "backend": "pfdenoise",
+  "reproduce": {
+    "cmd": "python -m pfdenoise protocol --shape sphere -n 2000 --noise gaussian --seed 7 --solvers none fixed_plane fixed_quadric --prereg ../fieldmate/examples/prereg_exp-pfdenoise-011_quadric_sphere.json --json experiments/exp-pfdenoise-011/results.json",
+    "shape": "sphere",
+    "n": 2000,
+    "noise": "gaussian",
+    "seed": 7,
+    "solvers": ["none", "fixed_plane", "fixed_quadric"]
+  }
+}
