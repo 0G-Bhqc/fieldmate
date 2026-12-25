@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fieldmate"
-version = "0.5.0"
+version = "0.5.1"
 description = "Cross-paper comparison and defect-library matching for computational-science research. Harness-agnostic: pure stdlib, no LLM required."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -35,6 +35,12 @@ dev = ["pytest>=7", "ruff>=0.4"]
 
 [project.scripts]
 fieldmate = "fieldmate.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/0G-Bhqc/fieldmate"
+Repository = "https://github.com/0G-Bhqc/fieldmate"
+Issues = "https://github.com/0G-Bhqc/fieldmate/issues"
+Changelog = "https://github.com/0G-Bhqc/fieldmate/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 # 必须**逐个列出**每个子包。漏一个的后果很隐蔽：源码树里 import 正常

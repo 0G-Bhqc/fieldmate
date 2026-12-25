@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 (2026-12-24)
+
+**测量协议与验证加固（自 `v0.5.0` 以来的 13 个提交）**
+
+- `research`：整合 PaperQA/TextGrad 模式支持 `diagnose` / `reflect` 工作流
+- `verify`：拒收未知结果 schema 并保留求解器失败；要求 v2 结果回显全部冻结字段并登记 fixed-quadric 检查；未绑定预注册时拒绝给出科学结论；改用求解器特定的分辨率下限
+- 预注册与全文 manifest 加固：拒绝畸形 JSON 与畸形全文 manifest；单独跟踪被限流的全文下载
+- 文档与 metadata：补齐工具族链接与本地测试结果；在 `pyproject.toml` 增补 `[project.urls]`
+
 ## 0.5.0 (2026-10-03)
 
 **判断层（Phase 3）——fieldmate 从脚本变成助手的关键增量**
