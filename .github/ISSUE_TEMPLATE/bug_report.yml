@@ -1,0 +1,61 @@
+name: Bug report
+description: Report a reproducible problem with the project.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Do not include credentials, private research data,
+        signed records, site configuration, or unlicensed assets.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the command, relevant code, and the observed result.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Use a synthetic or redistributable fixture whenever possible.
+      placeholder: |
+        1. Environment and version
+        2. Command
+        3. Minimal input
+        4. Actual output
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Use a release version or the full commit SHA.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and runtime
+      placeholder: Windows 11, Python 3.11.9, Node 24.0.0
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Remove tokens, private paths, personal data, and confidential configuration.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for duplicates.
+          required: true
+        - label: I removed secrets and private research material.
+          required: true
