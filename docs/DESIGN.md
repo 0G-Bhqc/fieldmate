@@ -65,7 +65,7 @@ WEAK = 只有摘要层面（摘要这种体裁不写 Δt/分辨率，无信息�
 # 裸 CLI：subprocess，检查退出码
 python -m fieldmate gaps --corpus <manifest> --format json
 
-# MCP：pip install -e ".[mcp]" + python adapters/mcp/server.py（stdio，10 工具）
+# MCP：pip install -e ".[mcp]" + python -m fieldmate.mcp.server（stdio，14 工具）
 
 # Skill + 子 Agent：安装 plugins/fieldmate 插件（见 plugins/marketplace.json）
 ```

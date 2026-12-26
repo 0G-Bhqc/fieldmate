@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from pathlib import Path
 
 from fieldmate.exp.prereg import validate
 from fieldmate.research.breakthrough import (
@@ -201,12 +200,7 @@ def test_reflect_on_refuted_results(tmp_path):
 
 
 def test_mcp_server_exposes_breakthrough_and_design():
-    import importlib.util
-
-    p = Path(__file__).resolve().parents[1] / "adapters" / "mcp" / "server.py"
-    spec = importlib.util.spec_from_file_location("mcp_server_test", p)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    from fieldmate.mcp import server as mod
 
     for tool_name in (
         "discover_breakthroughs",

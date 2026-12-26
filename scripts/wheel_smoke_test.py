@@ -8,13 +8,16 @@
    - list / patterns               加载包内缺陷库与检测规则
    - prereg --init + 自校验        实验核验的最小闭环
    - coverage --corpus <包内manifest>   manifest 装载 + 缓存解析 + 退出码语义
-4. 任何一步失败即非零退出并打印现场。
+4. 在无关 cwd 执行 README 的 MCP 模块入口，核对实际注册的 14 个工具名。
+5. 任何一步失败即非零退出并打印现场。
 
 用法：python scripts/wheel_smoke_test.py
 （CI 里与 pytest 并列执行；本地改动打包配置后也应跑一遍。）
 """
 from __future__ import annotations
 
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -31,6 +34,12 @@ for _stream in (sys.stdout, sys.stderr):
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "build" / "wheelhouse"
+EXPECTED_TOOL_NAMES = (
+    "compare_papers", "read_card", "mine_gaps", "verify_result", "prereg_init",
+    "audit_coverage", "audit_topics", "evaluate_rules", "list_patterns", "check_sources",
+    "discover_breakthroughs", "design_experiment", "diagnose_paper_tool",
+    "reflect_on_experiment",
+)
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -44,7 +53,7 @@ def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
 
 
 def main() -> int:
-    print("[smoke] 1/4 构建 wheel …")
+    print("[smoke] 1/5 构建 wheel …")
     DIST.mkdir(parents=True, exist_ok=True)
     run([sys.executable, "-m", "pip", "wheel", ".", "--no-deps",
          "--wheel-dir", str(DIST)], cwd=str(ROOT))
@@ -55,7 +64,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="fm-smoke-") as td:
         td = Path(td)
-        print("[smoke] 2/4 干净 venv 安装（非 editable）…")
+        print("[smoke] 2/5 干净 venv 安装（非 editable）…")
         venv.create(td / "venv", with_pip=True)
         py = td / "venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
         run([str(py), "-m", "pip", "install", "--quiet", str(whl)])
@@ -76,14 +85,14 @@ def main() -> int:
                     f"{(r.stdout + r.stderr)[-1500:]}")
             return r.stdout
 
-        print("[smoke] 3/4 核心子命令（在无关 cwd）…")
+        print("[smoke] 3/5 核心子命令（在无关 cwd）…")
         list_out = fm("list", expect=0)
         assert "缺陷库" in list_out, "list 未输出缺陷库统计"
         fm("patterns", "--json", expect=0)
         fm("doctor", expect=0)
         print("[smoke]    list / patterns / doctor ✓（包内数据可加载）")
 
-        print("[smoke] 4/4 prereg 闭环 + 语料 manifest 装载 …")
+        print("[smoke] 4/5 prereg 闭环 + 语料 manifest 装载 …")
         prereg = workdir / "smoke-exp.json"
         fm("prereg", "--init", "--out", str(prereg), expect=0)
         assert prereg.exists(), "prereg --init 未产出文件"
@@ -116,6 +125,41 @@ def main() -> int:
                              f"{(cov.stdout + cov.stderr)[-1500:]}")
         assert "篇有全文" in cov.stdout, "coverage 未输出统计"
         print(f"[smoke]    coverage --corpus ✓（退出码 {cov.returncode}，manifest 装载正常）")
+
+        print("[smoke] 5/5 README MCP 模块入口 + 工具注册清单 …")
+        # 不下载 MCP SDK：用最小替身执行真实模块入口与 _serve 接线，
+        # 验证的是 wheel 中的 fieldmate.mcp.server，而不是仓库源码。
+        fake_root = workdir / "fake_mcp_sdk"
+        fake_pkg = fake_root / "mcp" / "server"
+        fake_pkg.mkdir(parents=True)
+        (fake_root / "mcp" / "__init__.py").write_text("", encoding="utf-8")
+        (fake_pkg / "__init__.py").write_text("", encoding="utf-8")
+        (fake_pkg / "fastmcp.py").write_text(
+            "import json\n"
+            "class FastMCP:\n"
+            "    def __init__(self, name): self.name = name; self.tools = []\n"
+            "    def tool(self):\n"
+            "        def register(fn):\n"
+            "            self.tools.append(fn.__name__)\n"
+            "            return fn\n"
+            "        return register\n"
+            "    def run(self): print(json.dumps(self.tools))\n",
+            encoding="utf-8",
+        )
+        env = {**os.environ, "PYTHONPATH": str(fake_root)}
+        mcp_run = subprocess.run(
+            [str(py), "-m", "fieldmate.mcp.server"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(workdir), env=env,
+        )
+        if mcp_run.returncode != 0:
+            raise SystemExit(
+                f"[smoke] README MCP 入口退出码 {mcp_run.returncode}\n"
+                f"{(mcp_run.stdout + mcp_run.stderr)[-1500:]}")
+        tool_names = tuple(json.loads(mcp_run.stdout))
+        assert tool_names == EXPECTED_TOOL_NAMES, (
+            f"MCP 注册工具清单不一致：{tool_names!r}")
+        print(f"[smoke]    python -m fieldmate.mcp.server ✓（{len(tool_names)} 个工具）")
 
     print("[smoke] ✓ 全部通过：pip install 后立即可用")
     return 0

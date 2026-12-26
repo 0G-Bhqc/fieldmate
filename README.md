@@ -330,13 +330,19 @@ FieldMate 采用纯无状态设计（H1 契约），天然兼容各类自主智�
 
 ```bash
 pip install -e ".[mcp]"
-python -m fieldmate.adapters.mcp.server
+python -m fieldmate.mcp.server
 ```
 提供 14 项全功能标准化 FastMCP 工具，支持直接挂载到 Cursor、Claude Desktop 或任何 MCP 兼容客户端：
-- **文献与知识库**：`compare_literature`, `mine_gaps`, `query_corpus_topics`, `check_corpus_coverage`, `list_defect_patterns`
-- **学术体检与阅读**：`read_paper_card`, `diagnose_paper_tool`, `discover_breakthroughs`
-- **严谨实验闭环**：`design_experiment`, `init_preregistration`, `inspect_preregistration`, `verify_experiment`, `reflect_on_experiment`
-- **系统自检**：`system_doctor`
+- **文献与知识库**：`compare_papers`, `mine_gaps`, `audit_topics`, `audit_coverage`, `list_patterns`
+- **学术体检与阅读**：`read_card`, `discover_breakthroughs`, `diagnose_paper_tool`
+- **严谨实验闭环**：`design_experiment`, `prereg_init`, `verify_result`, `reflect_on_experiment`
+- **系统与规则自检**：`check_sources`, `evaluate_rules`
+
+MCP 客户端配置使用模块入口（安装 wheel 后同样可用）：
+
+```json
+{"mcpServers": {"fieldmate": {"command": "python", "args": ["-m", "fieldmate.mcp.server"]}}}
+```
 
 ---
 
