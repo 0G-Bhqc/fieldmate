@@ -475,12 +475,8 @@ def test_topic_audit_reports_zero_hits_as_a_gap():
 # MCP 只接了 compare / patterns / sources 三件，也就是只有「读文献」这一半。
 # 宿主挂上去却用不上三分之二的东西。缺入口不会报错，只会让承诺悄悄落空。
 def _mcp_server():
-    import importlib.util
-    p = ROOT / "adapters" / "mcp" / "server.py"
-    spec = importlib.util.spec_from_file_location("fieldmate_mcp_adapter", p)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    from fieldmate.mcp import server
+    return server
 
 
 def test_mcp_adapter_exposes_all_three_capabilities():

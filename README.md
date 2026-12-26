@@ -10,6 +10,10 @@
 [![Core Dependencies: None](https://img.shields.io/badge/Core%20Dependencies-None%20(stdlib)-brightgreen.svg)](pyproject.toml)
 [![Local tests: 243 passed](https://img.shields.io/badge/Local%20tests-243%20passed-success.svg)](#-性能与精度体检)
 [![Harness Ready](https://img.shields.io/badge/Harness-Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20Cursor-purple.svg)](#-一键挂载到主流-agent-harness)
+[![CI](https://github.com/0G-Bhqc/fieldmate/actions/workflows/ci.yml/badge.svg)](https://github.com/0G-Bhqc/fieldmate/actions/workflows/ci.yml)
+[![Code of conduct](https://img.shields.io/badge/Code%20of%20Conduct-Contributor%20Covenant-ff69b4.svg)](.github/CODE_OF_CONDUCT.md)
+[![Contributing](https://img.shields.io/badge/Contributing-Welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Security](https://img.shields.io/badge/Security-Policy-blue.svg)](SECURITY.md)
 
 为相场与几何处理研究提供文献比对、缺陷规则、实验预注册和结果核验。
 
@@ -330,13 +334,19 @@ FieldMate 采用纯无状态设计（H1 契约），天然兼容各类自主智�
 
 ```bash
 pip install -e ".[mcp]"
-python -m fieldmate.adapters.mcp.server
+python -m fieldmate.mcp.server
 ```
 提供 14 项全功能标准化 FastMCP 工具，支持直接挂载到 Cursor、Claude Desktop 或任何 MCP 兼容客户端：
-- **文献与知识库**：`compare_literature`, `mine_gaps`, `query_corpus_topics`, `check_corpus_coverage`, `list_defect_patterns`
-- **学术体检与阅读**：`read_paper_card`, `diagnose_paper_tool`, `discover_breakthroughs`
-- **严谨实验闭环**：`design_experiment`, `init_preregistration`, `inspect_preregistration`, `verify_experiment`, `reflect_on_experiment`
-- **系统自检**：`system_doctor`
+- **文献与知识库**：`compare_papers`, `mine_gaps`, `audit_topics`, `audit_coverage`, `list_patterns`
+- **学术体检与阅读**：`read_card`, `discover_breakthroughs`, `diagnose_paper_tool`
+- **严谨实验闭环**：`design_experiment`, `prereg_init`, `verify_result`, `reflect_on_experiment`
+- **系统与规则自检**：`check_sources`, `evaluate_rules`
+
+MCP 客户端配置使用模块入口（安装 wheel 后同样可用）：
+
+```json
+{"mcpServers": {"fieldmate": {"command": "python", "args": ["-m", "fieldmate.mcp.server"]}}}
+```
 
 ---
 
@@ -413,6 +423,14 @@ python -m fieldmate evaluate
   year = {2001}
 }
 ```
+
+## 🤝 社区与支持
+
+- 缺陷、功能建议与使用问题：[GitHub Issues](https://github.com/0G-Bhqc/fieldmate/issues)
+- 开发环境、测试要求与 PR 结构：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 私密漏洞报告：[SECURITY.md](SECURITY.md)
+- 社区行为准则：[CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md)
+- 请勿在公开 issue 中发布 API 密钥、私有论文语料或个人研究数据。
 
 ## 📄 License
 

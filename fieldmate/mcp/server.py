@@ -6,13 +6,13 @@
 * 检索式允许含空格/引号——MCP 的 JSON 参数没有 shell 拆词问题，
   这正是 MCP 相对裸 CLI 的一个实际优势。
 
-启动：
-    pip install -e ".[mcp]"
-    python adapters/mcp/server.py          # stdio transport（10 个工具，三项能力各有入口）
+启动（安装 wheel 后，从任意工作目录）：
+    pip install "fieldmate[mcp]"
+    python -m fieldmate.mcp.server          # stdio transport（14 个工具）
 
 在宿主里注册（示例，MCP client 配置）：
     {"mcpServers": {"fieldmate": {"command": "python",
-                                         "args": ["adapters/mcp/server.py"]}}}
+                                         "args": ["-m", "fieldmate.mcp.server"]}}}
 """
 
 from __future__ import annotations
@@ -21,21 +21,16 @@ import json
 import sys
 from pathlib import Path
 
-# 允许「从仓库根直接跑」与「pip install 后 import」两种方式
-_ROOT = Path(__file__).resolve().parents[2]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
-
-from fieldmate.compare.matrix import (  # noqa: E402
+from fieldmate.compare.matrix import (
     build_matrix,
     defect_stats,
     matrix_csv,
     matrix_json,
     matrix_markdown,
 )
-from fieldmate.match.patterns import load_library, load_rules, match_all  # noqa: E402
-from fieldmate.sources.arxiv import collect  # noqa: E402
-from fieldmate.sources.local import load_paths  # noqa: E402
+from fieldmate.match.patterns import load_library, load_rules, match_all
+from fieldmate.sources.arxiv import collect
+from fieldmate.sources.local import load_paths
 
 
 def _gather(query: str | None, paths: list[str] | None, limit: int) -> list:
@@ -516,38 +511,38 @@ def reflect_on_experiment(prereg_path: str, results_path: str, fmt: str = "markd
 
 
 # ---------------------------------------------------------------- MCP 接线
+# 注册顺序与对外工具名共用这一份定义，避免「文档/常量说有、实际没注册」。
+TOOL_FUNCTIONS = (
+    compare_papers,
+    read_card,
+    mine_gaps,
+    verify_result,
+    prereg_init,
+    audit_coverage,
+    audit_topics,
+    evaluate_rules,
+    list_patterns,
+    check_sources,
+    discover_breakthroughs,
+    design_experiment,
+    diagnose_paper_tool,
+    reflect_on_experiment,
+)
+TOOL_NAMES = tuple(tool.__name__ for tool in TOOL_FUNCTIONS)
+
+
 def _serve() -> int:
     try:
         from mcp.server.fastmcp import FastMCP
     except ImportError:
-        print("需要 MCP SDK：pip install -e \".[mcp]\"", file=sys.stderr)
+        print("需要 MCP SDK：pip install \"fieldmate[mcp]\"", file=sys.stderr)
         return 2
     srv = FastMCP("fieldmate")
 
-    srv.tool()(compare_papers)          # 能力② 横向对比
-    srv.tool()(read_card)               # 能力② 五槽阅读卡
-    srv.tool()(mine_gaps)               # 能力① 精进点
-    srv.tool()(verify_result)           # 能力③ 实验核验
-    srv.tool()(prereg_init)             # 能力③ 预注册模板
-    srv.tool()(audit_coverage)          # 语料够不够（terms）
-    srv.tool()(audit_topics)            # 语料够不够（topic space）
-    srv.tool()(evaluate_rules)          # 规则体检
-    srv.tool()(list_patterns)
-    srv.tool()(check_sources)
-    srv.tool()(discover_breakthroughs)  # 能力④ 突破点挖掘
-    srv.tool()(design_experiment)       # 能力④ 实验设计
-    srv.tool()(diagnose_paper_tool)     # 能力⑤ 综合体检
-    srv.tool()(reflect_on_experiment)   # 能力⑥ 自愈反思
+    for tool in TOOL_FUNCTIONS:
+        srv.tool()(tool)
     srv.run()
     return 0
-
-
-#: 挂进宿主时应该能看到的工具名。测试据此断言「所有核心能力都有入口」。
-TOOL_NAMES = ("compare_papers", "read_card", "mine_gaps", "verify_result",
-              "prereg_init", "audit_coverage", "audit_topics",
-              "evaluate_rules", "list_patterns", "check_sources",
-              "discover_breakthroughs", "design_experiment",
-              "diagnose_paper_tool", "reflect_on_experiment")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,43 @@
+name: Feature request
+description: Propose a focused improvement that respects the project's scope.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem before the proposed solution. Do not include private data,
+        credentials, signed records, site configuration, or unlicensed assets.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What is currently difficult or impossible?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Include a small example where useful.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and compatibility
+      description: Note affected modules, evidence requirements, and explicit non-goals.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and pull requests for duplicates.
+          required: true
+        - label: This proposal does not require fabricating evidence or weakening integrity checks.
+          required: true
