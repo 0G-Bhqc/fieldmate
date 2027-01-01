@@ -137,7 +137,7 @@ DEFAULT_TERMS: list[TermSpec] = [
     TermSpec("mean curvature", "曲面重建的几何侧"),
     TermSpec("phase field", "本课题的方法族名"),
     TermSpec("surface reconstruction", "论文①的直接可比方向"),
-    TermSpec("point cloud", "论文②与 pfdenoise 的定位"),
+    TermSpec("point cloud", "论文②的点云定位"),
     TermSpec("mesh denoising", "论文②的经典基线"),
     TermSpec("level set", "同类基线方法"),
     TermSpec("topology optimization", "相场拓扑优化（人工骨植入体）"),

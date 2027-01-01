@@ -9,7 +9,7 @@ r"""test_guards.py — 判定引擎修复的回归测试（2026-10）
 
 
 
-def _prereg(expected="pf_smaller", support=None, metric="drift"):
+def _prereg(expected="smaller", support=None, metric="drift"):
     return {
         "id": "t-guard", "created": "2026-01-01T00:00:00Z",
         "claim": "测试主张",

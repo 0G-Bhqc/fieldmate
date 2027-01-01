@@ -58,12 +58,12 @@ python -m fieldmate verify \
 | 任务 | 入口 | 输出 |
 |---|---|---|
 | 查找物理与数值缺陷 | `patterns`、`doctor` | 缺陷记录与适用规则 |
-| 比对文献、挖掘缺口 | `compare`、`gaps`、`topics` | 对比矩阵与证据分级 |
+| 比对文献、挖掘缺口 | `compare`、`gaps`、`topics` | 对比表与证据分级 |
 | 按阅读目的提取论文 | `read` | Claim / Mechanism / Protocol / Assumption / Gap 阅读卡 |
-| 设计可证伪实验 | `design`、`prereg` | 预注册 JSON 与机器自检 |
+| 创建与校验预注册 | `prereg` | 预注册 JSON 与机器自检 |
 | 核验实验结果 | `verify` | `SUPPORTED` / `REFUTED` / `INCONCLUSIVE` 及效应量 |
 | 诊断负结果 | `reflect` | 物理根因提示与建议补丁 |
-| 综合论文体检 | `diagnose`、`breakthrough` | 结构化 Markdown 档案 |
+| 论文槽位与缺陷对拍 | `diagnose` | 结构化 Markdown 档案 |
 
 ### 创建自己的预注册
 
@@ -106,7 +106,7 @@ python -m fieldmate.mcp.server
                              "args": ["-m", "fieldmate.mcp.server"]}}}
 ```
 
-MCP 工具包括 `compare_papers`、`read_card`、`mine_gaps`、`verify_result`、`prereg_init`、`audit_coverage`、`audit_topics`、`evaluate_rules`、`list_patterns`、`check_sources`、`discover_breakthroughs`、`design_experiment`、`diagnose_paper_tool` 与 `reflect_on_experiment`。宿主权限、文件访问和外部执行仍由用户控制。
+MCP 工具包括 `compare_papers`、`read_card`、`mine_gaps`、`verify_result`、`prereg_init`、`audit_coverage`、`audit_topics`、`evaluate_rules`、`list_patterns`、`check_sources`、`diagnose_paper_tool` 与 `reflect_on_experiment`。宿主权限、文件访问和外部执行仍由用户控制。
 
 ## 证据与成熟度
 
@@ -127,7 +127,7 @@ MCP 工具包括 `compare_papers`、`read_card`、`mine_gaps`、`verify_result`�
 - **判定依赖协议。** 分辨率下限、效应量、对照和缺失值处理必须在实验前声明。
 - **绑定状态必须如实报告。** 缺少预注册摘要时，兼容模式结果不能写成强绑定证据。
 - **文献缺口不等于研究机会。** 摘要未提及参数可能只是体裁差异；工具用证据等级和退出码限制过度推断。
-- **自动建议需要审查。** `design` 与 `reflect` 的输出是候选方案或诊断线索，不应未经检查直接执行。
+- **自动建议需要审查。** `reflect` 的输出是诊断线索，不应未经检查直接执行。
 - 私人论文语料、全文与研究数据仍需单独授权，不应提交到公开仓库。
 
 ## 文档与贡献

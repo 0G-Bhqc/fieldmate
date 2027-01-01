@@ -9,7 +9,7 @@ import json
 import pytest
 
 
-def _prereg(n_hyp=1, expected="pf_smaller", metric="drift"):
+def _prereg(n_hyp=1, expected="smaller", metric="drift"):
     hs = []
     for i in range(n_hyp):
         hs.append({

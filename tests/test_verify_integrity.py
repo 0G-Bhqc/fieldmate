@@ -11,7 +11,7 @@ from fieldmate.exp.verify import BindingError, verify, verify_file
 
 def _prereg(**extra):
     doc = {
-        "id": "exp-pfdenoise-006",
+        "id": "exp-demo-006",
         "created": "2026-01-01T00:00:00Z",
         "claim": "测试主张",
         "hypotheses": [{
@@ -19,7 +19,7 @@ def _prereg(**extra):
             "statement": "a 的 drift 小于 b",
             "metric": "drift",
             "compare": "a vs b",
-            "expected": "pf_smaller",
+            "expected": "smaller",
             "falsification": "若不成立，H1 被推翻",
             "support_required": [],
         }],
@@ -44,7 +44,7 @@ def test_error_with_metrics_is_untested_not_supported():
 
 def test_array_expected_is_config_error_not_typeerror():
     doc = _prereg()
-    doc["hypotheses"][0]["expected"] = ["pf_smaller"]
+    doc["hypotheses"][0]["expected"] = ["smaller"]
     verdict = verify(doc, _rows(), {})
     assert verdict.status == "config_error"
     assert verdict.hypotheses[0].verdict == "CONFIG_ERROR"
@@ -59,7 +59,7 @@ def test_frozen_condition_mismatch_is_not_a_verdict(tmp_path: Path):
     digest = __import__("hashlib").sha256(prereg.read_bytes()).hexdigest()
     results = _write(tmp_path, "results.json", {
         "created": "2026-01-02T00:00:00Z",
-        "experiment_id": "exp-pfdenoise-006",
+        "experiment_id": "exp-demo-006",
         "prereg_sha256": digest,
         "config": {"shape": "torus", "n": 20, "noise": "gaussian", "seed": 1,
                    "solvers": ["a", "b"]},
@@ -86,7 +86,7 @@ def test_v2_cannot_omit_a_frozen_solver_parameter(tmp_path: Path):
     }))
     digest = __import__("hashlib").sha256(prereg.read_bytes()).hexdigest()
     results = _write(tmp_path, "results.json", {
-        "schema": "pfdenoise.fieldmate.results/2",
+        "schema": "fieldmate.results/2",
         "prereg_sha256": digest,
         "config": {},
         "rows": _rows(),
@@ -98,19 +98,19 @@ def test_v2_cannot_omit_a_frozen_solver_parameter(tmp_path: Path):
 
 
 def test_matrix_results_bind_conditions_and_cell_identity(tmp_path: Path):
-    matrix = {"protocol": "pfdenoise.main/1", "shape": "sphere", "n": 80,
+    matrix = {"protocol": "fieldmate.main/1", "shape": "sphere", "n": 80,
               "solvers": ["a", "b"], "dense_mult": 4,
               "solver_kwargs": {"a": {"strength": 0.5}},
               "noises": ["gaussian", "gaussian_hi"], "seeds": [7, 11]}
     prereg = _write(tmp_path, "prereg.json", _prereg(matrix=matrix))
     digest = __import__("hashlib").sha256(prereg.read_bytes()).hexdigest()
-    config = {"protocol": "pfdenoise.main/1", "shape": "sphere", "n": 80,
+    config = {"protocol": "fieldmate.main/1", "shape": "sphere", "n": 80,
               "solvers": ["a", "b"],
               "dense_mult": 4, "solver_kwargs": {"a": {"strength": 0.5}},
               "noise": "gaussian", "seed": 7}
-    doc = {"schema": "pfdenoise.fieldmate.results/2", "prereg_sha256": digest,
+    doc = {"schema": "fieldmate.results/2", "prereg_sha256": digest,
            "created": "2026-01-02T00:00:00Z",
-           "experiment_id": "exp-pfdenoise-006/gaussian/seed-7",
+           "experiment_id": "exp-demo-006/gaussian/seed-7",
            "config": config, "rows": _rows()}
     result = _write(tmp_path, "results.json", doc)
     assert verify_file(prereg, result, strict=True).binding == "matched"
@@ -125,7 +125,7 @@ def test_matrix_results_bind_conditions_and_cell_identity(tmp_path: Path):
         assert verdict.status == "binding_mismatch", key
         assert not verdict.supported
 
-    wrong_id = {**doc, "experiment_id": "exp-pfdenoise-006/gaussian/seed-11"}
+    wrong_id = {**doc, "experiment_id": "exp-demo-006/gaussian/seed-11"}
     verdict = verify_file(prereg, _write(tmp_path, "results.json", wrong_id), strict=True)
     assert verdict.status == "binding_mismatch"
     missing = dict(config)
@@ -143,8 +143,8 @@ def test_matrix_results_bind_conditions_and_cell_identity(tmp_path: Path):
               if key not in ("schema", "config")}
     verdict = verify_file(prereg, _write(tmp_path, "results.json", legacy), strict=True)
     assert verdict.binding == "matched"
-    legacy_parent = {**doc, "schema": "pfdenoise.fieldmate.results/1",
-                     "experiment_id": "exp-pfdenoise-006"}
+    legacy_parent = {**doc, "schema": "fieldmate.results/1",
+                     "experiment_id": "exp-demo-006"}
     verdict = verify_file(prereg, _write(tmp_path, "results.json", legacy_parent), strict=True)
     assert verdict.binding == "matched"
 
@@ -196,7 +196,7 @@ def test_matching_sha_and_child_experiment_are_accepted(tmp_path: Path):
     digest = __import__("hashlib").sha256(prereg.read_bytes()).hexdigest()
     results = _write(tmp_path, "results.json", {
         "created": "2026-01-02T00:00:00Z",
-        "experiment_id": "exp-pfdenoise-006/gaussian_hi/seed-11",
+        "experiment_id": "exp-demo-006/gaussian_hi/seed-11",
         "prereg": {"sha256": digest},
         "rows": _rows(),
     })

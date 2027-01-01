@@ -216,7 +216,7 @@ def test_irrelevant_paper_hits_nothing():
     assert hits == [], f"无关论文不应命中：{[m.defect_id for m in hits]}"
 
 
-# ------------------------------------------- 矩阵与报告
+# ------------------------------------------- 对比表与报告
 def test_matrix_marks_undecidable_separately():
     lib, rules = load_library(), load_rules()
     papers = [_paper(id="a", title="phase field denoising via Allen-Cahn equation",
@@ -1228,7 +1228,7 @@ def _tiny_prereg(**kw):
         "claim": "相场在保体积上优于拉普拉斯",
         "hypotheses": [{
             "id": "H1", "statement": "|drift(a)| < |drift(b)|", "metric": "drift",
-            "compare": "a vs b", "expected": "pf_smaller",
+            "compare": "a vs b", "expected": "smaller",
             "falsification": "若 |drift(a)| >= |drift(b)|，H1 被推翻",
             "support_required": []}],
         "confounds": ["分辨率"],
@@ -1440,7 +1440,7 @@ def test_verify_nan_inf_divergence_fails_safely():
         "created": "2026-10-01T00:00:00Z",
         "hypotheses": [
             {"id": "H1", "statement": "pf_ac < laplacian", "metric": "cd",
-             "compare": "pf_ac vs laplacian", "expected": "pf_smaller"}
+             "compare": "pf_ac vs laplacian", "expected": "smaller"}
         ]
     }
     # 场景 1：NaN 发散

@@ -58,7 +58,7 @@
       "query": "abs:\"phase field\" AND abs:\"point cloud\"",
       "label": "相场处理点云",
       "purity": "high",
-      "note": "**与论文②（D3SurfaceDenosing5）同题**；也是 pfdenoise 的方法定位所在。"
+      "note": "**与论文②（D3SurfaceDenosing5）同题**；也是点云相场去噪的定位所在。"
     },
     {
       "query": "abs:\"phase-field\" AND abs:\"topology optimization\"",

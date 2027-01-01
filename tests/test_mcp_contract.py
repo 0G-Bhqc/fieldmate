@@ -66,5 +66,5 @@ def test_declared_tool_names_match_runtime_registration(monkeypatch):
 
     assert server._serve() == 0
     assert tuple(registered) == server.TOOL_NAMES
-    assert len(registered) == len(set(registered)) == 14
+    assert len(registered) == len(set(registered)) == 12
     assert runs == ["fieldmate", "run"]

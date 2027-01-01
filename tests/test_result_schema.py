@@ -1,4 +1,4 @@
-"""pfdenoise 结果契约：坏 schema 不得判支持；缺指标和失败保持无法判定。"""
+"""结果契约：坏 schema 不得判支持；缺指标和失败保持无法判定。"""
 
 import json
 from pathlib import Path
@@ -17,7 +17,7 @@ PREREG = {
             "statement": "chamfer(laplacian) < chamfer(none)",
             "metric": "chamfer",
             "compare": "laplacian vs none",
-            "expected": "pf_smaller",
+            "expected": "smaller",
             "falsification": "若 chamfer(laplacian) >= chamfer(none)，H1 被推翻",
             "support_required": ["identity_baseline", "noise_model"],
         },
@@ -26,7 +26,7 @@ PREREG = {
             "statement": "chamfer(pf_ac_conserved) < chamfer(none)",
             "metric": "chamfer",
             "compare": "pf_ac_conserved vs none",
-            "expected": "pf_smaller",
+            "expected": "smaller",
             "falsification": "若不成立则 H2 被推翻",
             "support_required": ["res_floor", "identity_baseline", "noise_model"],
         },
@@ -43,7 +43,7 @@ def _write(tmp_path: Path, name: str, payload: dict) -> Path:
 
 def _results(**extra):
     doc = {
-        "schema": "pfdenoise.fieldmate.results/1",
+        "schema": "fieldmate.results/1",
         "created": "2026-11-02T11:00:00Z",
         "noise": "gaussian (zero mean)",
         "res_floor": 0.2,
@@ -108,7 +108,7 @@ def test_legacy_results_without_schema_still_verify(tmp_path: Path):
 
 def test_schema_v2_uses_the_same_verdicts(tmp_path: Path):
     prereg = _write(tmp_path, "prereg.json", PREREG)
-    results = _write(tmp_path, "results.json", _results(schema="pfdenoise.fieldmate.results/2"))
+    results = _write(tmp_path, "results.json", _results(schema="fieldmate.results/2"))
     verdict = verify_file(prereg, results)
     assert verdict.hypotheses[0].verdict == "SUPPORTED"
     assert verdict.hypotheses[1].verdict == "INCONCLUSIVE"

@@ -1,8 +1,8 @@
-"""横向对比矩阵 + 缺陷统计报告
+"""横向对比表 + 缺陷统计报告
 
-这是 Phase 1 的核心产出。两类表：
+两类输出：
 
-**A. 方法 × 维度对比矩阵**（`build_matrix`）
+**A. 方法 × 维度对比表**（`build_matrix`）
 维度是**可解释的类别**，不是纯数字堆砌（风险 R8）：
   方法族 / 评测对象 / 噪声是否显式 / 是否报分辨率 / 是否保体积 / 是否可复现 / 缺陷标签
 
@@ -160,7 +160,7 @@ class MatrixRow:
 
 def build_matrix(papers: Iterable[Any],
                  matches: dict[str, tuple[list[Match], list[dict]]]) -> list[MatrixRow]:
-    """构建对比矩阵行。
+    """构建对比表行。
 
     三态语义（关键）：
       ✓  = 在【标题/摘要】中提及        —— 注意这不等于「在论文中报告了」
@@ -259,10 +259,10 @@ def defect_stats(rows: list[MatrixRow], library: list[dict]) -> dict[str, Any]:
 def matrix_markdown(rows: list[MatrixRow], stats: dict[str, Any],
                     query: str = "", source: str = "arxiv",
                     library: list[dict] | None = None) -> str:
-    """矩阵 + 统计的 Markdown 报告（可直接贴进论文或 issue）。"""
+    """对比表 + 统计的 Markdown 报告（可直接贴进论文或 issue）。"""
     L: list[str] = []
     only_abs = stats.get("n_without_fulltext", 0) == len(rows) and rows
-    L.append("## 横向对比矩阵\n")
+    L.append("## 横向对比表\n")
     L.append(f"> 检索式：`{query}`　来源：{source}　覆盖：**{stats['n_papers']}** 篇")
     if only_abs:
         L.append(f"> ⚠ 全部 {len(rows)} 篇**仅有标题/摘要**，未取全文。"

@@ -85,7 +85,7 @@ def reflect_on_results(
                 "id": hv.id,
                 "statement": "|radius_drift(pf_ac_conserved)| < 0.02",
                 "metric": "radius_drift",
-                "expected": "pf_smaller",
+                "expected": "smaller",
                 "falsification": "若实测 |radius_drift(pf_ac_conserved)| >= 0.02，则该假说被推翻",
             }
             actions.append(

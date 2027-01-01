@@ -1,4 +1,4 @@
-"""横向对比矩阵与缺陷统计。"""
+"""横向对比表与缺陷统计。"""
 from .matrix import (  # noqa: F401
                      REPORT_ITEMS,
                      build_matrix,
